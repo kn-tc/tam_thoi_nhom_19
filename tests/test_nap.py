@@ -82,3 +82,49 @@ def test_nap_du_lieu_excel_hop_le(tmp_path: Path) -> None:
     assert df.shape == (2, 4)
     assert list(df.columns) == ["Địa phương", "Năm", "Nhóm thu nhập", "gia_tri"]
     assert df.loc[1, "gia_tri"] == 4800.57
+def test_nap_du_lieu_csv_co_bom(tmp_path: Path) -> None:
+    """Kiem tra NapCsv doc tep UTF-8 with BOM khong bi dinh ky tu \\ufeff o cot dau."""
+    tep_csv = tmp_path / "mau_bom.csv"
+    tep_csv.write_text("Price,Area\n5000,80\n", encoding="utf-8-sig")
+
+    df = nap_du_lieu(tep_csv)
+    assert list(df.columns) == ["Price", "Area"]
+    assert len(df) == 1
+
+
+def test_nap_du_lieu_json_thieu_khoa_dimension(tmp_path: Path) -> None:
+    """Kiem tra NapJsonStat phat LoiNapDuLieuError thay vi KeyError khi thieu dimension."""
+    tep_json = tmp_path / "loi_json.json"
+    tep_json.write_text('{"dataset": {"value": [1]}}', encoding="utf-8")
+
+    with pytest.raises(LoiNapDuLieuError):
+        nap_du_lieu(tep_json)
+
+
+def test_nap_du_lieu_excel_bo_qua_dong_ghi_chu(tmp_path: Path) -> None:
+    """Kiem tra NapExcel bo qua dong ghi chu cuoi bang co toan bo gia tri NaN."""
+    tep_xlsx = tmp_path / "gso_ghi_chu.xlsx"
+    du_lieu = pd.DataFrame(
+        [
+            [None, None, None],
+            [None, None, None],
+            [None, "2024", "2024"],
+            ["Địa phương", "Chung", "Nhóm 1"],
+            ["TP. Hồ Chí Minh", 9500, 4200],
+            ["Ghi chú: Số liệu sơ bộ năm 2024", None, None],
+        ]
+    )
+    du_lieu.to_excel(tep_xlsx, index=False, header=False)
+
+    df = nap_du_lieu(tep_xlsx)
+    assert len(df) == 2
+    assert set(df["Địa phương"]) == {"TP. Hồ Chí Minh"}
+
+
+def test_nap_du_lieu_excel_thieu_dong(tmp_path: Path) -> None:
+    """Kiem tra NapExcel phat LoiNapDuLieuError khi tep Excel qua ngan."""
+    tep_xlsx = tmp_path / "ngan.xlsx"
+    pd.DataFrame([["Dong 0"], ["Dong 1"]]).to_excel(tep_xlsx, index=False, header=False)
+
+    with pytest.raises(LoiNapDuLieuError):
+        nap_du_lieu(tep_xlsx)

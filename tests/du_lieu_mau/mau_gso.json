@@ -1,0 +1,1 @@
+{"dataset":{"dimension":{"Địa phương":{"label":"Địa phương","category":{"index":{"0":0},"label":{"0":"TP. Hồ Chí Minh"}}},"Năm":{"label":"Năm","category":{"index":{"0":0,"1":1},"label":{"0":"2024","1":"2025"}}},"Nguồn thu":{"label":"Nguồn thu","category":{"index":{"0":0},"label":{"0":"Tổng số"}}},"id":["Địa phương","Năm","Nguồn thu"],"size":[1,2,1]},"value":[7105.85,7898.91]}}

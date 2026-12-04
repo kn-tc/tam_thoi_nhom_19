@@ -1,0 +1,71 @@
+{
+  "nhom": "19",
+  "thanh_vien": [
+    "25280114",
+    "25280106",
+    "25280033"
+  ],
+  "cau_hoi": "Voi muc thu nhap binh quan tai TP.HCM, mot nguoi can bao nhieu nam thu nhap tuong duong de mua nha, va con so nay khac nhau nhu the nao giua cac khu vuc (Noi thanh - Ngoai thanh), loai hinh nha o va 5 nhom thu nhap?",
+  "nguon_du_lieu": [
+    {
+      "ten": "Tin dang bat dong san TP.HCM 2025",
+      "loai": "csv",
+      "duong_dan": "data/raw/data_public.csv"
+    },
+    {
+      "ten": "Thu nhap binh quan theo nguon thu GSO (V14.28)",
+      "loai": "json",
+      "duong_dan": "data/raw/V14.28.json"
+    },
+    {
+      "ten": "Thu nhap binh quan theo 5 nhom GSO (V14.30)",
+      "loai": "xlsx",
+      "duong_dan": "data/raw/V14.30.xlsx"
+    }
+  ],
+  "so_dong_tho": 51304,
+  "so_dong_sach": 40110,
+  "thong_ke_lam_sach": {
+    "gia_tri_thieu": 104,
+    "ban_ghi_trung": 2551,
+    "kieu_sai": 5959,
+    "danh_muc_chuan_hoa": 52999
+  },
+  "ket_qua": {
+    "so_tin_phan_tich": 40110,
+    "gia_trung_vi_toan_tp_trieu": 5990.0,
+    "so_nam_trung_vi_toan_tp": 63.19,
+    "so_nam_p25_toan_tp": 31.65,
+    "so_nam_p75_toan_tp": 137.15,
+    "thu_nhap_binh_quan_nam_trieu": 94.79,
+    "so_nam_nha_rieng": 81.23,
+    "so_nam_dat": 63.3,
+    "so_nam_can_ho_chung_cu": 43.99,
+    "so_nam_noi_thanh": 80.18,
+    "so_nam_ngoai_thanh": 41.67,
+    "ty_so_noi_thanh_tren_ngoai_thanh": 1.92,
+    "quan_huyen_cao_nhat": "Quận 1",
+    "so_nam_quan_huyen_cao_nhat": 195.17,
+    "quan_huyen_thap_nhat": "Bà Rịa - Vũng Tàu (mở rộng)",
+    "so_nam_quan_huyen_thap_nhat": 31.65,
+    "ty_so_quan_cao_tren_thap": 6.17,
+    "so_nam_nhom_1_can_ho": 72.39,
+    "so_nam_nhom_5_can_ho": 27.18,
+    "ty_so_nhom_1_tren_nhom_5": 2.66
+  },
+  "hinh": [
+    "ket_qua/hinh/h1_so_nam_theo_loai_hinh_va_khu_vuc.png",
+    "ket_qua/hinh/h2_so_nam_theo_quan_huyen.png",
+    "ket_qua/hinh/h3_ma_tran_nhom_thu_nhap_va_loai_hinh.png",
+    "ket_qua/hinh/h4_xu_huong_thu_nhap_tphcm_2010_2025.png"
+  ],
+  "bang": [
+    "ket_qua/bang/b1_tong_hop_loai_hinh_khu_vuc.csv",
+    "ket_qua/bang/b2_tong_hop_theo_quan_huyen.csv",
+    "ket_qua/bang/b3_so_nam_theo_5_nhom_thu_nhap.csv",
+    "ket_qua/bang/b4_chuoi_thu_nhap_tphcm_2010_2025.csv"
+  ],
+  "seed": 4117,
+  "phien_ban_python": "3.14.8",
+  "thoi_gian_chay_giay": 4.71
+}

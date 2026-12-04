@@ -1,0 +1,132 @@
+du_an:
+  nhom: "19"
+  thanh_vien:
+    - "25280114"
+    - "25280106"
+    - "25280033"
+  ho_ten_thanh_vien:
+    "25280114": "Vo Le Khoi Nguyen"
+    "25280106": "Dinh Duong Huy"
+    "25280033": "Tran Huynh Nhu"
+  cau_hoi: >-
+    Voi muc thu nhap binh quan tai TP.HCM, mot nguoi can bao nhieu nam thu nhap
+    tuong duong de mua nha, va con so nay khac nhau nhu the nao giua cac khu vuc
+    (Noi thanh - Ngoai thanh), loai hinh nha o va 5 nhom thu nhap?
+  seed: 4117
+
+duong_dan:
+  raw_bds: "data/raw/data_public.csv"
+  raw_nguon_thu: "data/raw/V14.28.json"
+  raw_nhom_thu_nhap: "data/raw/V14.30.xlsx"
+  external_khu_vuc: "data/external/bang_anh_xa_khu_vuc.csv"
+  interim_bds_sach: "data/interim/bds_sach.csv"
+  interim_gso_hop_nhat: "data/interim/gso_thu_nhap_2010_2025.csv"
+  processed_du_lieu_sach: "data/processed/du_lieu_phan_tich.csv"
+  processed_thu_nhap_nam: "data/processed/thu_nhap_theo_nam.csv"
+  ket_qua_hinh: "ket_qua/hinh"
+  ket_qua_bang: "ket_qua/bang"
+  tom_tat_json: "ket_qua/tom_tat.json"
+  nhat_ky_log: "ket_qua/nhat_ky.log"
+
+lam_sach:
+  cot_bat_buoc:
+    - "Price"
+    - "Area"
+    - "Location"
+    - "Listing ID"
+    - "Property Type"
+    - "Province"
+    - "Last Updated Date"
+  cot_khong_thieu:
+    - "Price"
+    - "Area"
+    - "Location"
+    - "Property Type"
+    - "Province"
+    - "Last Updated Date"
+  dinh_dang_ngay: "%d/%m/%Y %H:%M"
+  loai_hinh_phan_tich:
+    - "Căn hộ chung cư"
+    - "Nhà riêng"
+    - "Đất"
+  anh_xa_tinh:
+    "tp-ho-chi-minh": "TP. Hồ Chí Minh"
+    "ho chi minh": "TP. Hồ Chí Minh"
+    "tp. ho chi minh": "TP. Hồ Chí Minh"
+    "tp. hồ chí minh": "TP. Hồ Chí Minh"
+  anh_xa_loai_hinh:
+    "căn hộ": "Căn hộ chung cư"
+    "căn hộ chung cư": "Căn hộ chung cư"
+    "nhà riêng": "Nhà riêng"
+    "đất": "Đất"
+  quan_noi_thanh:
+    - "Quận 1"
+    - "Quận 3"
+    - "Quận 4"
+    - "Quận 5"
+    - "Quận 6"
+    - "Quận 7"
+    - "Quận 8"
+    - "Quận 10"
+    - "Quận 11"
+    - "Quận 12"
+    - "Quận Bình Tân"
+    - "Quận Bình Thạnh"
+    - "Quận Gò Vấp"
+    - "Quận Phú Nhuận"
+    - "Quận Tân Bình"
+    - "Quận Tân Phú"
+    - "TP. Thủ Đức"
+  huyen_ngoai_thanh:
+    - "Huyện Bình Chánh"
+    - "Huyện Cần Giờ"
+    - "Huyện Củ Chi"
+    - "Huyện Hóc Môn"
+    - "Huyện Nhà Bè"
+    - "Bình Dương (mở rộng)"
+    - "Bà Rịa - Vũng Tàu (mở rộng)"
+  nguong_outlier:
+    "Căn hộ chung cư":
+      gia_min: 500.0
+      gia_max: 100000.0
+      dien_tich_min: 20.0
+      dien_tich_max: 400.0
+      don_gia_min: 10.0
+      don_gia_max: 350.0
+    "Nhà riêng":
+      gia_min: 500.0
+      gia_max: 200000.0
+      dien_tich_min: 15.0
+      dien_tich_max: 1000.0
+      don_gia_min: 10.0
+      don_gia_max: 800.0
+    "Đất":
+      gia_min: 300.0
+      gia_max: 500000.0
+      dien_tich_min: 20.0
+      dien_tich_max: 10000.0
+      don_gia_min: 1.0
+      don_gia_max: 800.0
+  sua_loi_nam_gso:
+    2121: 2021
+
+phan_tich:
+  cot_thu_nhap_binh_quan: "Bình quân chung"
+  cac_nhom_thu_nhap:
+    - "Nhóm 1"
+    - "Nhóm 2"
+    - "Nhóm 3"
+    - "Nhóm 4"
+    - "Nhóm 5"
+  so_thang_mot_nam: 12
+  he_so_quy_doi_trieu: 1000.0
+  so_mau_toi_thieu_quan_huyen: 30
+
+bieu_do:
+  dpi: 150
+  font_chinh: "DejaVu Sans"
+  mau_noi_thanh: "#1F5A8A"
+  mau_ngoai_thanh: "#D97724"
+  mau_can_ho: "#2A7B9B"
+  mau_nha_rieng: "#C0392B"
+  mau_dat: "#2E8B57"

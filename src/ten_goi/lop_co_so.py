@@ -15,6 +15,14 @@ class ThieuCotError(LoiDuLieuError):
     """Phat ra khi bang du lieu thieu cac cot bat buoc."""
 
 
+class DuLieuRongError(LoiDuLieuError):
+    """Phat ra khi bang du lieu rong hoac mot cot bat buoc toan gia tri thieu."""
+
+
+class LoiCauHinhError(LoiDuLieuError):
+    """Phat ra khi tep cau hinh khong ton tai, sai cu phap hoac thieu khoa bat buoc."""
+
+
 class BoNapDuLieu(ABC):
     """Lop truu tuong quy dinh giao dien chung cho cac bo nap du lieu.
 
@@ -28,6 +36,9 @@ class BoNapDuLieu(ABC):
         Tham so:
             duong_dan: duong dan tuong doi toi tep du lieu.
 
+        Tra ve:
+            None.
+
         Ngoai le:
             LoiNapDuLieuError: khi tep khong ton tai.
         """
@@ -37,17 +48,43 @@ class BoNapDuLieu(ABC):
 
     @property
     def duong_dan(self) -> Path:
-        """Tra ve doi tuong Path cua tep du lieu."""
+        """Tra ve doi tuong Path cua tep du lieu.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Doi tuong Path tro toi tep du lieu.
+
+        Ngoai le:
+            Khong co.
+        """
         return self._duong_dan
 
     @abstractmethod
     def nap(self) -> pd.DataFrame:
         """Doc du lieu tu tep va chuyen ve dang DataFrame.
 
+        Tham so:
+            Khong co.
+
         Tra ve:
             Bang du lieu pandas DataFrame.
+
+        Ngoai le:
+            LoiNapDuLieuError: khi tep hong hoac sai cau truc.
         """
 
     def __repr__(self) -> str:
-        """Tra ve chuoi bieu dien doi tuong bo nap."""
+        """Tra ve chuoi bieu dien doi tuong bo nap.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Chuoi mo ta ten lop va duong dan tep.
+
+        Ngoai le:
+            Khong co.
+        """
         return f"{self.__class__.__name__}(duong_dan='{self._duong_dan}')"
