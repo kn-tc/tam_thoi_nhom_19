@@ -172,3 +172,83 @@ def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
     bo_lam_sach = BoLamSachBatDongSan()
     bo_lam_sach.xu_ly(truoc)
     return bo_lam_sach.thong_ke
+class BoHopNhatDuLieu:
+    """Lop lam sach du lieu GSO (JSON, Excel) va hop nhat voi bang bat dong san."""
+
+    @staticmethod
+    def chuan_hoa_nam(gia_tri: object) -> int:
+        """Chuan hoa chuoi nam (VD: '2121' -> 2021, 'So bo 2025' -> 2025).
+
+        Tham so:
+            gia_tri: gia tri nam tho tu tep GSO.
+
+        Tra ve:
+            So nguyen nam hop le.
+        """
+        khop = re.search(r"\d{4}", str(gia_tri))
+        nam = int(khop.group(0)) if khop else 0
+        return 2021 if nam == 2121 else nam
+
+    def lam_sach_va_gop_gso(
+        self, df_nguon_thu: pd.DataFrame, df_nhom_thu_nhap: pd.DataFrame
+    ) -> pd.DataFrame:
+        """Chuan hoa va hop nhat hai bang thu nhap GSO theo Dia phuong va Nam.
+
+        Tham so:
+            df_nguon_thu: bang doc tu V14.28.json.
+            df_nhom_thu_nhap: bang doc tu V14.30.xlsx.
+
+        Tra ve:
+            Bang tong hop thu nhap theo tung nam (2010-2025).
+        """
+        nguon = df_nguon_thu.copy()
+        nhom = df_nhom_thu_nhap.copy()
+
+        nguon["Năm"] = nguon["Năm"].apply(self.chuan_hoa_nam)
+        nhom["Năm"] = nhom["Năm"].apply(self.chuan_hoa_nam)
+
+        bang_nguon = nguon.pivot(
+            index=["Địa phương", "Năm"], columns="Nguồn thu", values="gia_tri"
+        ).reset_index()
+
+        bang_nhom = nhom.pivot(
+            index=["Địa phương", "Năm"], columns="Nhóm thu nhập", values="gia_tri"
+        ).reset_index()
+
+        return pd.merge(
+            bang_nguon,
+            bang_nhom,
+            on=["Địa phương", "Năm"],
+            how="inner",
+            suffixes=("_nguon", "_nhom"),
+        )
+
+    def hop_nhat_tat_ca(
+        self,
+        df_bds_sach: pd.DataFrame,
+        df_nguon_thu: pd.DataFrame,
+        df_nhom_thu_nhap: pd.DataFrame,
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Hop nhat bang bat dong san da lam sach voi du lieu thu nhap GSO nam moi nhat.
+
+        Tham so:
+            df_bds_sach: bang bat dong san da qua ham lam_sach.
+            df_nguon_thu: bang thu nhap theo nguon thu (V14.28.json).
+            df_nhom_thu_nhap: bang thu nhap theo 5 nhom (V14.30.xlsx).
+
+        Tra ve:
+            Bo hai bang: (bang_bds_hop_nhat, bang_thu_nhap_theo_nam).
+        """
+        bang_gso = self.lam_sach_va_gop_gso(df_nguon_thu, df_nhom_thu_nhap)
+        nam_moi_nhat = int(bang_gso["Năm"].max())
+        gso_hien_hanh = bang_gso[bang_gso["Năm"] == nam_moi_nhat].copy()
+
+        bang_bds_gop = pd.merge(
+            df_bds_sach,
+            gso_hien_hanh,
+            left_on="Province",
+            right_on="Địa phương",
+            how="left",
+        ).drop(columns=["Địa phương"])
+
+        return bang_bds_gop, bang_gso
