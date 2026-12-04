@@ -1,0 +1,174 @@
+import re
+import pandas as pd
+
+from .lop_co_so import ThieuCotError
+
+
+class BoLamSachBatDongSan:
+    """Lop chiu trach nhiem lam sach va chuan hoa bang du lieu bat dong san."""
+
+    COT_BAT_BUOC = [
+        "Title",
+        "Price",
+        "Area",
+        "Location",
+        "Listing ID",
+        "Property Type",
+        "Province",
+        "Last Updated Date",
+    ]
+
+    def __init__(self, bang_anh_xa_tinh: dict[str, str] | None = None) -> None:
+        """Khoi tao bo lam sach voi bang anh xa chuan hoa ten tinh/thanh.
+
+        Tham so:
+            bang_anh_xa_tinh: tu dien anh xa ma tinh sang ten chuan (VD: tp-ho-chi-minh).
+        """
+        self.bang_anh_xa_tinh = bang_anh_xa_tinh or {
+            "tp-ho-chi-minh": "TP. Hồ Chí Minh",
+            "ho chi minh": "TP. Hồ Chí Minh",
+        }
+        self._thong_ke: dict[str, int] = {
+            "gia_tri_thieu": 0,
+            "ban_ghi_trung": 0,
+            "kieu_sai": 0,
+            "danh_muc_chuan_hoa": 0,
+        }
+
+    @property
+    def thong_ke(self) -> dict[str, int]:
+        """Tra ve ban sao thong ke so luong khuyet tat da xu ly."""
+        return self._thong_ke.copy()
+
+    @staticmethod
+    def trich_xuat_quan_huyen(dia_chi: object) -> str:
+        """Trich xuat ten Quan/Huyen/TP Thu Duc tu chuoi dia chi tu do.
+
+        Tham so:
+            dia_chi: chuoi dia chi trong cot Location.
+
+        Tra ve:
+            Ten Quan/Huyen da chuan hoa hoac 'Khong ro'.
+        """
+        if not isinstance(dia_chi, str) or not dia_chi.strip():
+            return "Khong ro"
+
+        mau = re.search(
+            r"(Quận\s*\d+|Quận\s+[^,]+|Huyện\s+[^,]+|TP\.?\s*Thủ Đức|Thành phố\s*Thủ Đức)",
+            dia_chi,
+            flags=re.IGNORECASE,
+        )
+        if not mau:
+            return "Khong ro"
+
+        ket_qua = mau.group(1).strip()
+        # Gop Quan 2, Quan 9, Quan Thu Duc thanh TP. Thu Duc cho nhat quan
+        if re.search(r"(Quận\s*2|Quận\s*9|Thủ Đức)", ket_qua, flags=re.IGNORECASE):
+            return "TP. Thủ Đức"
+        return re.sub(r"\s+", " ", ket_qua).title()
+
+    def kiem_tra_cot(self, df: pd.DataFrame) -> None:
+        """Kiem tra bang du lieu co du cac cot bat buoc hay khong.
+
+        Tham so:
+            df: bang du lieu dau vao.
+
+        Ngoai le:
+            ThieuCotError: khi bang thieu it nhat mot cot bat buoc.
+        """
+        cot_thieu = [cot for cot in self.COT_BAT_BUOC if cot not in df.columns]
+        if cot_thieu:
+            raise ThieuCotError(f"Bang du lieu thieu cac cot bat buoc: {cot_thieu}")
+
+    def xu_ly(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Thuc hien quy trinh lam sach du lieu bat dong san.
+
+        Tham so:
+            df: bang du lieu tho ban dau.
+
+        Tra ve:
+            Bang du lieu moi da duoc lam sach, khong lam thay doi df goc.
+
+        Ngoai le:
+            ThieuCotError: khi thieu cot bat buoc.
+        """
+        self.kiem_tra_cot(df)
+        sach = df.copy()
+
+        # 1. Xu ly gia tri thieu o cac cot cot loi (Price, Area, Location)
+        so_thieu_truoc = int(sach[["Price", "Area", "Location"]].isna().sum().sum())
+        sach = sach.dropna(subset=["Price", "Area", "Location"])
+        self._thong_ke["gia_tri_thieu"] = so_thieu_truoc
+
+        # 2. Xu ly kieu du lieu sai & gia tri bat hop ly (Price <= 0, Area <= 0, ngay gio)
+        loi_gia_dien_tich = int(((sach["Price"] <= 0) | (sach["Area"] <= 0)).sum())
+        sach = sach[(sach["Price"] > 0) & (sach["Area"] > 0)].copy()
+
+        sach["Listing ID"] = sach["Listing ID"].astype("Int64").astype(str)
+        ngay_chuyen = pd.to_datetime(
+            sach["Last Updated Date"], format="%d/%m/%Y %H:%M", errors="coerce"
+        )
+        loi_ngay = int(ngay_chuyen.isna().sum())
+        sach["Last Updated Date"] = ngay_chuyen
+        sach = sach.dropna(subset=["Last Updated Date"])
+        self._thong_ke["kieu_sai"] = loi_gia_dien_tich + loi_ngay
+
+        # 3. Xu ly ban ghi trung (trung Listing ID hoac trung noi dung tin dang)
+        truoc_trung = len(sach)
+        sach = sach.drop_duplicates(subset=["Listing ID"], keep="first")
+        sach = sach.drop_duplicates(
+            subset=["Title", "Price", "Area", "Location"], keep="first"
+        )
+        self._thong_ke["ban_ghi_trung"] = truoc_trung - len(sach)
+
+        # 4. Chuan hoa danh muc (Province de merge voi JSON, trich xuat Quan_Huyen)
+        tinh_goc = sach["Province"].astype(str).str.strip().str.lower()
+        tinh_moi = tinh_goc.map(self.bang_anh_xa_tinh).fillna(sach["Province"])
+        so_doi_tinh = int((sach["Province"] != tinh_moi).sum())
+        sach["Province"] = tinh_moi
+
+        loai_goc = sach["Property Type"].astype(str)
+        loai_moi = loai_goc.str.strip()
+        so_doi_loai = int((loai_goc != loai_moi).sum())
+        sach["Property Type"] = loai_moi
+
+        sach["Quan_Huyen"] = sach["Location"].apply(self.trich_xuat_quan_huyen)
+        sach["Don_Gia_Trieu_M2"] = (sach["Price"] / sach["Area"]).round(2)
+
+        self._thong_ke["danh_muc_chuan_hoa"] = so_doi_tinh + so_doi_loai
+
+        return sach.reset_index(drop=True)
+
+
+def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
+    """Ham cong khai lam sach bang du lieu bat dong san.
+
+    Tham so:
+        df: bang du lieu tho can lam sach.
+
+    Tra ve:
+        Bang du lieu moi da lam sach.
+
+    Ngoai le:
+        ThieuCotError: khi bang thieu cot bat buoc.
+    """
+    bo_lam_sach = BoLamSachBatDongSan()
+    return bo_lam_sach.xu_ly(df)
+
+
+def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
+    """Tinh thong ke so luong khuyet tat da xu ly giua bang truoc va sau lam sach.
+
+    Tham so:
+        truoc: bang du lieu tho truoc khi lam sach.
+        sau: bang du lieu sau khi lam sach.
+
+    Tra ve:
+        Tu dien gom 4 khoa: gia_tri_thieu, ban_ghi_trung, kieu_sai, danh_muc_chuan_hoa.
+
+    Ngoai le:
+        ThieuCotError: khi bang truoc thieu cot bat buoc.
+    """
+    bo_lam_sach = BoLamSachBatDongSan()
+    bo_lam_sach.xu_ly(truoc)
+    return bo_lam_sach.thong_ke

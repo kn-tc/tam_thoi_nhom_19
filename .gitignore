@@ -63,3 +63,4 @@ htmlcov/
 *.tmp
 *.bak
 *.orig
+data/
