@@ -1,8 +1,5 @@
 import logging
 from pathlib import Path
-import matplotlib
-
-matplotlib.use("Agg")
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 import matplotlib.pyplot as plt
@@ -91,6 +88,7 @@ class BoVeBieuDo:
         Ngoai le:
             Khong co.
         """
+        plt.switch_backend("Agg")
         plt.rcParams["font.family"] = ten_font
         plt.rcParams["axes.unicode_minus"] = False
 

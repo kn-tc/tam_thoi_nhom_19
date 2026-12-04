@@ -398,6 +398,7 @@ def main(argv: list[str] | None = None) -> int:
     """
     bat_dau = time.perf_counter()
     tham_so = phan_tich_tham_so(argv)
+    log: logging.Logger | None = None
 
     try:
         cau_hinh = CauHinh.tu_tep(tham_so.cau_hinh)
@@ -455,11 +456,13 @@ def main(argv: list[str] | None = None) -> int:
             log.info("Hoan tat toan bo chuong trinh trong %.2f giay.", tong_thoi_gian)
         return 0
     except LoiDuLieuError as err:
-        logging.getLogger("chay").error("Loi xu ly du lieu: %s", err)
+        if log is not None:
+            log.error("Loi xu ly du lieu: %s", err)
         print(f"[loi] {err}", file=sys.stderr)
         return 1
     except Exception as err:
-        logging.getLogger("chay").error("Loi he thong khong mong doi: %s", err)
+        if log is not None:
+            log.error("Loi he thong khong mong doi: %s", err)
         print(f"[loi] Da xay ra loi trong qua trinh chay: {err}", file=sys.stderr)
         return 1
 
