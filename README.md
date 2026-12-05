@@ -155,7 +155,10 @@ Từ **`51.304`** dòng thô ban đầu → thu được **`40.110`** dòng sạ
   - Đồng thời giữ nguyên cột **`Quan_Huyen` chi tiết (24 địa bàn)** để đối chiếu xếp hạng vi mô và phát hiện các hiện tượng cơ cấu sản phẩm (như đất diện tích lớn tại Cần Giờ/Hóc Môn).
 - **Quyết định thước đo thống kê & đơn vị tổng quát:**
   - Chọn **Trung vị (Median — P50)** kèm **P25–P75** làm chỉ số chủ đạo thay vì Trung bình cộng (vì giá BĐS lệch phải mạnh).
-  - **Chuẩn hoá theo đơn giá `triệu VND/m²` (`Số tháng thu nhập cho 1 m²`):** Khi xét theo tổng giá tin đăng, các lô đất rẫy/đất vườn diện tích lớn (VD: `Huyện Cần Giờ` trung vị `1.001 m²`, `13,0 tr/m²`) bị kéo vọt lên `111,8 năm`, tạo cảm giác "đắt hơn Quận 7" dù đơn giá rẻ hơn nhiều lần. Vì vậy, dự án dùng **`Số tháng thu nhập cho 1 m²`** làm **đơn vị tổng quát** để so sánh công bằng giữa mọi địa bàn & loại hình, đồng thời bổ sung thêm **biểu đồ minh hoạ quy chuẩn cho diện tích `70 m²`** (`h5_so_nam_mua_nha_chuan_70m2.png`, tham số hoá tại `cau_hinh.yaml`) để trả lời trực diện bằng đơn vị **`năm`**.
+  - **Chuẩn hoá theo đơn giá `triệu VND/m²` (`Số tháng thu nhập cho 1 m²`):** Khi xét theo tổng giá tin đăng, các lô đất rẫy/đất vườn diện tích lớn (VD: `Huyện Cần Giờ` trung vị `1.001 m²`, `13,0 tr/m²`) bị kéo vọt lên `111,8 năm`, tạo cảm giác "đắt hơn Quận 7" dù đơn giá rẻ hơn nhiều lần. Vì vậy, dự án dùng **`Số tháng thu nhập cho 1 m²`** làm **đơn vị tổng quát** để so sánh công bằng giữa mọi địa bàn & loại hình, đồng thời bổ sung **biểu đồ `h5_so_nam_theo_4_muc_dien_tich.png`** quy đổi theo **4 mốc diện tích tối thiểu pháp lý (`25, 36, 50, 80 m²`)** cấu hình tại `cau_hinh.yaml`:
+    - `25 m²`: Sàn tối thiểu căn hộ chung cư (*QCVN 04:2021/BXD* & *Luật Nhà ở 2023*).
+    - `36 m²`, `50 m²`, `80 m²`: Hạn mức tách thửa đất ở tối thiểu tại TP.HCM lần lượt cho Khu vực 1 (lõi nội thành), Khu vực 2 (Q7, Q12, Bình Tân, TP. Thủ Đức) và Khu vực 3 (5 huyện ngoại thành) theo *Quyết định 100/2024/QĐ-UBND*.
+    - Bên cạnh đó giữ `dien_tich_chuan_m2: 60.0` làm mốc đơn lẻ mặc định trong `tom_tat.json`.
 
 ## Ket qua chinh
 
@@ -165,33 +168,44 @@ Toàn bộ các con số dưới đây khớp 100% với tệp `ket_qua/tom_tat.
 - **Thu nhập bình quân đầu người TP.HCM 2025:** **`7,90 triệu VND/tháng`** (`7.898,91 nghìn VND/tháng` = **`94,79 triệu VND/năm`**).
 - **Tổng số tin sạch đưa vào phân tích:** **`40.110` tin** (từ `51.304` tin thô).
 - **Đơn vị tổng quát (`1 m²`):** Đơn giá trung vị toàn TP.HCM đạt **`44,80 triệu/m²`** → cần **`5,67 tháng thu nhập/m²`** (tương đương 1 năm thu nhập mua được **`2,12 m²`**).
-- **Quy đổi cụ thể diện tích chuẩn `70 m²`:** Cần **`33,08 năm`** thu nhập bình quân (khoảng tứ phân vị P25–P75: **`12,52` – `63,10` năm**).
+- **Quy đổi cụ thể diện tích chuẩn `60 m²`:** Cần **`28,36 năm`** thu nhập bình quân (khoảng tứ phân vị P25–P75: **`10,74` – `54,08` năm**).
 
 ### 2. Khác biệt theo Loại hình nhà ở và Khu vực (`Nội thành` vs `Ngoại thành`)
 
-| Nhóm phân tích | Số tin | Đơn giá trung vị (`tr/m²`) | Tháng thu nhập / `1 m²` | Số năm cho `70 m²` |
+| Nhóm phân tích | Số tin | Đơn giá trung vị (`tr/m²`) | Tháng thu nhập / `1 m²` | Số năm cho `60 m²` |
 | :--- | ---: | ---: | ---: | ---: |
-| **Nhà riêng** *(toàn TP)* | 7.408 | 101,56 | **12,86 tháng/m²** | **75,00 năm** |
-| **Căn hộ chung cư** *(toàn TP)* | 7.353 | 57,37 | **7,26 tháng/m²** | **42,36 năm** |
-| **Đất** *(toàn TP)* | 25.349 | 25,33 | **3,21 tháng/m²** | **18,71 năm** |
-| **Khu vực Nội thành** *(gộp 3 loại)* | 21.138 | 78,12 | **9,89 tháng/m²** | **57,69 năm** |
-| **Khu vực Ngoại thành** *(gộp 3 loại)* | 18.972 | 16,57 | **2,10 tháng/m²** | **12,23 năm** |
+| **Nhà riêng** *(toàn TP)* | 7.408 | 101,56 | **12,86 tháng/m²** | **64,29 năm** |
+| **Căn hộ chung cư** *(toàn TP)* | 7.353 | 57,37 | **7,26 tháng/m²** | **36,31 năm** |
+| **Đất** *(toàn TP)* | 25.349 | 25,33 | **3,21 tháng/m²** | **16,04 năm** |
+| **Khu vực Nội thành** *(gộp 3 loại)* | 21.138 | 78,12 | **9,89 tháng/m²** | **49,45 năm** |
+| **Khu vực Ngoại thành** *(gộp 3 loại)* | 18.972 | 16,57 | **2,10 tháng/m²** | **10,48 năm** |
 
 - **Khoảng cách Nội thành / Ngoại thành:** Áp lực chi phí trên mỗi m² tại **Nội thành** cao gấp **`4,71 lần`** so với **Ngoại thành** (`9,89` so với `2,10 tháng/m²`).
 - **Xếp hạng 24 địa bàn chi tiết (không còn méo mó bởi đất rẫy):**
-  - Cao nhất: **`Quận 1`** — **`27,50 tháng/m²`** (tương đương **`160,44 năm`** cho căn chuẩn `70 m²`).
-  - Thấp nhất: **`Bà Rịa - Vũng Tàu (mở rộng)`** — **`1,20 tháng/m²`** (tương đương **`7,00 năm`** cho `70 m²`).
+  - Cao nhất: **`Quận 1`** — **`27,50 tháng/m²`** (tương đương **`137,51 năm`** cho căn chuẩn `60 m²`).
+  - Thấp nhất: **`Bà Rịa - Vũng Tàu (mở rộng)`** — **`1,20 tháng/m²`** (tương đương **`6,00 năm`** cho `60 m²`).
   - Chênh lệch địa bàn cao nhất / thấp nhất lên tới **`22,92 lần`**. Toàn bộ 17 địa bàn `Nội thành` đều nằm phía trên ngưỡng trung vị TP (`5,67 tháng/m²`), tách biệt rõ ràng với toàn bộ 7 địa bàn `Ngoại thành`.
 
-### 3. Khác biệt theo 5 Nhóm thu nhập GSO (2025 — đơn vị `tháng/m²` & quy đổi `70 m²`)
+### 3. Khác biệt theo 5 Nhóm thu nhập GSO (2025 — đơn vị `tháng/m²` & quy đổi `60 m²`)
 
 | Loại hình | Nhóm 1 *(20% thấp nhất)* | Nhóm 2 | Nhóm 3 | Nhóm 4 | Nhóm 5 *(20% cao nhất)* | Tỷ số Nhóm 1 / Nhóm 5 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Nhà riêng** | **21,16 tháng/m²** | 16,90 | 13,99 | 11,73 | **7,94 tháng/m²** | **2,66x** |
-| **Căn hộ chung cư** | **11,95 tháng/m²** *(69,70 năm / 70 m²)* | 9,54 | 7,90 | 6,63 | **4,49 tháng/m²** *(26,17 năm / 70 m²)* | **2,66x** |
+| **Căn hộ chung cư** | **11,95 tháng/m²** *(59,74 năm / 60 m²)* | 9,54 | 7,90 | 6,63 | **4,49 tháng/m²** *(22,43 năm / 60 m²)* | **2,66x** |
 | **Đất** | **5,28 tháng/m²** | 4,21 | 3,49 | 2,93 | **1,98 tháng/m²** | **2,66x** |
 
-- Ngay cả với **Căn hộ chung cư**, `Nhóm 5` cần **`4,49 tháng/m²`** (`26,17 năm` cho `70 m²`), trong khi `Nhóm 1` cần tới **`11,95 tháng/m²`** (`69,70 năm` cho `70 m²` — **gấp `2,66 lần`**).
+- Ngay cả với **Căn hộ chung cư**, `Nhóm 5` cần **`4,49 tháng/m²`** (`22,43 năm` cho `60 m²`), trong khi `Nhóm 1` cần tới **`11,95 tháng/m²`** (`59,74 năm` cho `60 m²` — **gấp `2,66 lần`**).
+
+### 4. Quy đổi theo 4 mốc diện tích tối thiểu pháp lý (`25, 36, 50, 80 m²` — `b5` & `h5`)
+
+| Nhóm phân tích | `25 m²` *(QCVN 04:2021)* | `36 m²` *(Tách thửa KV1)* | `50 m²` *(Tách thửa KV2)* | `80 m²` *(Tách thửa KV3)* |
+| :--- | :---: | :---: | :---: | :---: |
+| **Toàn TP.HCM** | **11,82 năm** | 17,01 năm | 23,63 năm | 37,81 năm |
+| **Căn hộ chung cư** | **15,13 năm** | 21,78 năm | 30,26 năm | 48,41 năm |
+| **Nhà riêng** | 26,79 năm | **38,57 năm** | 53,57 năm | 85,71 năm |
+| **Đất** | 6,68 năm | 9,62 năm | 13,37 năm | **21,39 năm** |
+| **Nội thành** | 20,60 năm | **29,67 năm** | 41,21 năm | 65,93 năm |
+| **Ngoại thành** | 4,37 năm | 6,29 năm | 8,74 năm | **13,98 năm** |
 
 ### 4. Giới hạn của kết quả
 - **Giá chào bán vs giá giao dịch:** `data_public.csv` là giá rao bán (listing price), thường cao hơn giá chốt giao dịch thực tế 5–15% và chưa phân biệt nhà có sổ hồng với nhà dự án hình thành trong tương lai.

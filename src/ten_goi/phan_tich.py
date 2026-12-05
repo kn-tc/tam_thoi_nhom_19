@@ -117,7 +117,7 @@ class BoPhanTich:
 
         Tra ve:
             Ban sao DataFrame da co day du Don_Gia_Trieu_M2, Thang_Thu_Nhap_1M2,
-            So_Nam_Chuan_70M2 va So_Nam_Thu_Nhap.
+            So_Nam_Dien_Tich_Chuan va So_Nam_Thu_Nhap.
 
         Ngoai le:
             DuLieuRongError: khi bang rong hoac cot gia/thu nhap toan NaN.
@@ -143,7 +143,7 @@ class BoPhanTich:
         pt_cfg = self._cau_hinh["phan_tich"]
         so_thang = int(pt_cfg["so_thang_mot_nam"])
         he_so = float(pt_cfg["he_so_quy_doi_trieu"])
-        dt_chuan = float(pt_cfg.get("dien_tich_chuan_m2", 70.0))
+        dt_chuan = float(pt_cfg.get("dien_tich_chuan_m2", 60.0))
 
         if "Thu_Nhap_Nam_Trieu" not in ban_sao.columns:
             if "So_Nam_Thu_Nhap" in ban_sao.columns:
@@ -175,8 +175,8 @@ class BoPhanTich:
             ban_sao["Thang_Thu_Nhap_1M2"] = np.round(
                 np.divide(don_gia, thu_nhap_thang), 2
             )
-        if "So_Nam_Chuan_70M2" not in ban_sao.columns:
-            ban_sao["So_Nam_Chuan_70M2"] = np.round(
+        if "So_Nam_Dien_Tich_Chuan" not in ban_sao.columns:
+            ban_sao["So_Nam_Dien_Tich_Chuan"] = np.round(
                 np.divide(don_gia * dt_chuan, thu_nhap_nam), 2
             )
 
@@ -216,7 +216,7 @@ class BoPhanTich:
             gia = nhom["Price"].dropna().to_numpy(dtype=float)
             don_gia = nhom["Don_Gia_Trieu_M2"].dropna().to_numpy(dtype=float)
             thang_1m2 = nhom["Thang_Thu_Nhap_1M2"].dropna().to_numpy(dtype=float)
-            so_nam_70 = nhom["So_Nam_Chuan_70M2"].dropna().to_numpy(dtype=float)
+            so_nam_chuan = nhom["So_Nam_Dien_Tich_Chuan"].dropna().to_numpy(dtype=float)
             so_nam = nhom["So_Nam_Thu_Nhap"].dropna().to_numpy(dtype=float)
             tn_nam = float(np.median(nhom["Thu_Nhap_Nam_Trieu"].dropna().to_numpy(dtype=float)))
             if len(gia) == 0 or len(thang_1m2) == 0:
@@ -237,7 +237,7 @@ class BoPhanTich:
                     "thang_1m2_p25": round(float(np.percentile(thang_1m2, 25)), 2),
                     "thang_1m2_p75": round(float(np.percentile(thang_1m2, 75)), 2),
                     "so_m2_moi_nam": round(tn_nam / dg_tv, 2) if dg_tv > 0 else 0.0,
-                    "so_nam_chuan_70m2": round(float(np.median(so_nam_70)), 2),
+                    "so_nam_dien_tich_chuan": round(float(np.median(so_nam_chuan)), 2),
                     "gia_trung_vi_trieu": round(float(np.median(gia)), 2),
                     "gia_trung_binh_trieu": round(float(np.mean(gia)), 2),
                     "so_nam_trung_vi": round(float(np.median(so_nam)), 2),
@@ -280,7 +280,7 @@ class BoPhanTich:
 
         so_thang = int(pt_cfg["so_thang_mot_nam"])
         he_so = float(pt_cfg["he_so_quy_doi_trieu"])
-        dt_chuan = float(pt_cfg.get("dien_tich_chuan_m2", 70.0))
+        dt_chuan = float(pt_cfg.get("dien_tich_chuan_m2", 60.0))
 
         ket_qua_dong: list[dict[str, object]] = []
         for loai_hinh, nhom_df in du_lieu.groupby("Property Type", sort=True):
@@ -298,7 +298,7 @@ class BoPhanTich:
                     round(dg_tv / tn_thang_trieu, 2) if tn_thang_trieu > 0 else 0.0
                 )
                 tn_nam_trieu = tn_thang_trieu * float(so_thang)
-                dong[f"so_nam_70m2_{cot}"] = (
+                dong[f"so_nam_chuan_{cot}"] = (
                     round((dg_tv * dt_chuan) / tn_nam_trieu, 2) if tn_nam_trieu > 0 else 0.0
                 )
 
@@ -313,8 +313,53 @@ class BoPhanTich:
             .reset_index(drop=True)
         )
 
+    def tong_hop_cac_muc_dien_tich(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Tinh so nam thu nhap cho 4 muc dien tich tham chieu (25, 36, 50, 80 m2).
+
+        Tham so:
+            df: bang du lieu da hop nhat co Don_Gia_Trieu_M2 va Thu_Nhap_Nam_Trieu.
+
+        Tra ve:
+            Bang tong hop theo tung nhom (Toan TP.HCM, 3 loai hinh, Noi/Ngoai thanh)
+            kem cac cot so nam ung voi tung muc dien tich trong cau_hinh.yaml.
+
+        Ngoai le:
+            ThieuCotError: khi thieu cot bat buoc.
+            DuLieuRongError: khi bang du lieu rong.
+        """
+        du_lieu = self.chuan_bi_du_lieu(df)
+        pt_cfg = self._cau_hinh["phan_tich"]
+        cac_muc = [int(m) for m in pt_cfg.get("cac_muc_dien_tich_minh_hoa", [25, 36, 50, 80])]
+        tn_nam = float(np.median(du_lieu["Thu_Nhap_Nam_Trieu"].to_numpy(dtype=float)))
+
+        cac_nhom_tinh: list[tuple[str, pd.DataFrame]] = [("Toàn TP.HCM", du_lieu)]
+        for lh in self._cau_hinh["lam_sach"]["loai_hinh_phan_tich"]:
+            sub = du_lieu[du_lieu["Property Type"] == lh]
+            if not sub.empty:
+                cac_nhom_tinh.append((lh, sub))
+        for kv in ("Nội thành", "Ngoại thành"):
+            sub = du_lieu[du_lieu["Khu_Vuc"] == kv]
+            if not sub.empty:
+                cac_nhom_tinh.append((kv, sub))
+
+        dong_kq: list[dict[str, object]] = []
+        for ten_nhom, sub_df in cac_nhom_tinh:
+            dg_tv = float(np.median(sub_df["Don_Gia_Trieu_M2"].to_numpy(dtype=float)))
+            thang_tv = float(np.median(sub_df["Thang_Thu_Nhap_1M2"].to_numpy(dtype=float)))
+            dong: dict[str, object] = {
+                "nhom": ten_nhom,
+                "so_tin": int(len(sub_df)),
+                "don_gia_trung_vi_trieu_m2": round(dg_tv, 2),
+                "thang_thu_nhap_1m2": round(thang_tv, 2),
+            }
+            for m2 in cac_muc:
+                dong[f"so_nam_{m2}m2"] = round((dg_tv * float(m2)) / tn_nam, 2)
+            dong_kq.append(dong)
+
+        return pd.DataFrame(dong_kq)
+
     def tra_loi_cau_hoi(self, df: pd.DataFrame) -> dict[str, object]:
-        """Rut ra cac con so chinh (theo m2, chuan 70m2 va tong gia) tra loi cau hoi.
+        """Rut ra cac con so chinh (theo m2, dien tich chuan va tong gia) tra loi cau hoi.
 
         Tham so:
             df: bang du lieu sach da hop nhat thu nhap.
@@ -329,21 +374,23 @@ class BoPhanTich:
         du_lieu = self.chuan_bi_du_lieu(df)
         don_gia_mang = du_lieu["Don_Gia_Trieu_M2"].to_numpy(dtype=float)
         thang_1m2_mang = du_lieu["Thang_Thu_Nhap_1M2"].to_numpy(dtype=float)
-        so_nam_70_mang = du_lieu["So_Nam_Chuan_70M2"].to_numpy(dtype=float)
+        so_nam_chuan_mang = du_lieu["So_Nam_Dien_Tich_Chuan"].to_numpy(dtype=float)
         tn_nam = float(np.median(du_lieu["Thu_Nhap_Nam_Trieu"].to_numpy(dtype=float)))
         tn_thang = float(np.median(du_lieu["Thu_Nhap_Thang_Trieu"].to_numpy(dtype=float)))
         dg_tv = float(np.median(don_gia_mang))
+        dt_chuan = float(self._cau_hinh["phan_tich"].get("dien_tich_chuan_m2", 60.0))
 
         ket_qua: dict[str, object] = {
             "so_tin_phan_tich": int(len(du_lieu)),
+            "dien_tich_chuan_m2": dt_chuan,
             "thu_nhap_binh_quan_thang_trieu": round(tn_thang, 2),
             "thu_nhap_binh_quan_nam_trieu": round(tn_nam, 2),
             "don_gia_trung_vi_toan_tp_trieu_m2": round(dg_tv, 2),
             "thang_thu_nhap_1m2_toan_tp": round(float(np.median(thang_1m2_mang)), 2),
             "so_m2_moi_nam_toan_tp": round(tn_nam / dg_tv, 2) if dg_tv > 0 else 0.0,
-            "so_nam_chuan_70m2_toan_tp": round(float(np.median(so_nam_70_mang)), 2),
-            "so_nam_chuan_70m2_p25": round(float(np.percentile(so_nam_70_mang, 25)), 2),
-            "so_nam_chuan_70m2_p75": round(float(np.percentile(so_nam_70_mang, 75)), 2),
+            "so_nam_dien_tich_chuan_toan_tp": round(float(np.median(so_nam_chuan_mang)), 2),
+            "so_nam_dien_tich_chuan_p25": round(float(np.percentile(so_nam_chuan_mang, 25)), 2),
+            "so_nam_dien_tich_chuan_p75": round(float(np.percentile(so_nam_chuan_mang, 75)), 2),
         }
 
         # 1. Theo loai hinh nha o
@@ -358,22 +405,22 @@ class BoPhanTich:
             if ten_loai in anh_xa_loai:
                 hau_to = anh_xa_loai[ten_loai]
                 ket_qua[f"thang_1m2_{hau_to}"] = float(dong["thang_thu_nhap_1m2"])
-                ket_qua[f"so_nam_70m2_{hau_to}"] = float(dong["so_nam_chuan_70m2"])
+                ket_qua[f"so_nam_chuan_{hau_to}"] = float(dong["so_nam_dien_tich_chuan"])
 
         # 2. Theo khu vuc Noi thanh / Ngoai thanh
         bang_kv = self.tong_hop(du_lieu, ["Khu_Vuc"])
         kv_thang = {
             str(r["Khu_Vuc"]): float(r["thang_thu_nhap_1m2"]) for _, r in bang_kv.iterrows()
         }
-        kv_70m2 = {
-            str(r["Khu_Vuc"]): float(r["so_nam_chuan_70m2"]) for _, r in bang_kv.iterrows()
+        kv_chuan = {
+            str(r["Khu_Vuc"]): float(r["so_nam_dien_tich_chuan"]) for _, r in bang_kv.iterrows()
         }
         if "Nội thành" in kv_thang:
             ket_qua["thang_1m2_noi_thanh"] = kv_thang["Nội thành"]
-            ket_qua["so_nam_70m2_noi_thanh"] = kv_70m2["Nội thành"]
+            ket_qua["so_nam_chuan_noi_thanh"] = kv_chuan["Nội thành"]
         if "Ngoại thành" in kv_thang:
             ket_qua["thang_1m2_ngoai_thanh"] = kv_thang["Ngoại thành"]
-            ket_qua["so_nam_70m2_ngoai_thanh"] = kv_70m2["Ngoại thành"]
+            ket_qua["so_nam_chuan_ngoai_thanh"] = kv_chuan["Ngoại thành"]
         if (
             "Nội thành" in kv_thang
             and "Ngoại thành" in kv_thang
@@ -383,7 +430,7 @@ class BoPhanTich:
                 kv_thang["Nội thành"] / kv_thang["Ngoại thành"], 2
             )
 
-        # 3. Theo Quan/Huyen (xep hang theo don gia m2 va quy chuan 70m2)
+        # 3. Theo Quan/Huyen (xep hang theo don gia m2 va dien tich chuan)
         bang_qh = self.tong_hop(du_lieu, ["Quan_Huyen"])
         nguong_mau = int(self._cau_hinh["phan_tich"]["so_mau_toi_thieu_quan_huyen"])
         bang_qh_du_mau = bang_qh[bang_qh["so_tin"] >= nguong_mau]
@@ -393,10 +440,14 @@ class BoPhanTich:
             thap_nhat = bang_xep_hang.iloc[-1]
             ket_qua["quan_huyen_cao_nhat"] = str(cao_nhat["Quan_Huyen"])
             ket_qua["thang_1m2_quan_huyen_cao_nhat"] = float(cao_nhat["thang_thu_nhap_1m2"])
-            ket_qua["so_nam_70m2_quan_huyen_cao_nhat"] = float(cao_nhat["so_nam_chuan_70m2"])
+            ket_qua["so_nam_chuan_quan_huyen_cao_nhat"] = float(
+                cao_nhat["so_nam_dien_tich_chuan"]
+            )
             ket_qua["quan_huyen_thap_nhat"] = str(thap_nhat["Quan_Huyen"])
             ket_qua["thang_1m2_quan_huyen_thap_nhat"] = float(thap_nhat["thang_thu_nhap_1m2"])
-            ket_qua["so_nam_70m2_quan_huyen_thap_nhat"] = float(thap_nhat["so_nam_chuan_70m2"])
+            ket_qua["so_nam_chuan_quan_huyen_thap_nhat"] = float(
+                thap_nhat["so_nam_dien_tich_chuan"]
+            )
             if float(thap_nhat["thang_thu_nhap_1m2"]) > 0:
                 ket_qua["ty_so_quan_cao_tren_thap"] = round(
                     float(cao_nhat["thang_thu_nhap_1m2"])
@@ -412,8 +463,8 @@ class BoPhanTich:
             muc_chinh = dong_ch.iloc[0] if not dong_ch.empty else bang_5n.iloc[0]
             ket_qua["thang_1m2_nhom_1_can_ho"] = float(muc_chinh["thang_1m2_Nhóm 1"])
             ket_qua["thang_1m2_nhom_5_can_ho"] = float(muc_chinh["thang_1m2_Nhóm 5"])
-            ket_qua["so_nam_70m2_nhom_1_can_ho"] = float(muc_chinh["so_nam_70m2_Nhóm 1"])
-            ket_qua["so_nam_70m2_nhom_5_can_ho"] = float(muc_chinh["so_nam_70m2_Nhóm 5"])
+            ket_qua["so_nam_chuan_nhom_1_can_ho"] = float(muc_chinh["so_nam_chuan_Nhóm 1"])
+            ket_qua["so_nam_chuan_nhom_5_can_ho"] = float(muc_chinh["so_nam_chuan_Nhóm 5"])
             ket_qua["ty_so_nhom_1_tren_nhom_5"] = float(muc_chinh["ty_so_nhom1_tren_nhom5"])
 
         self._ket_qua_gan_nhat = ket_qua

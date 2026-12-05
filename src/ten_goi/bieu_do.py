@@ -408,19 +408,75 @@ class BoVeBieuDo:
         return self._luu_hinh(fig, thu_muc / "h4_phan_bo_thang_thu_nhap_1m2.png")
 
     def _ve_h5_minh_hoa_dien_tich_chuan(self, df: pd.DataFrame, thu_muc: Path) -> Path:
-        """Bieu do 5: Quy doi cu the sang so nam mua nha chuan 70 m2 de de hinh dung."""
-        dt_chuan = int(self._cau_hinh["phan_tich"].get("dien_tich_chuan_m2", 70))
-        return self._ve_cot_nhom_khu_vuc(
-            df=df,
-            cot_chi_so="so_nam_chuan_70m2",
-            nhan_truc_y=f"Số năm thu nhập cho diện tích {dt_chuan} m² (năm)",
-            tieu_de=(
-                f"Minh họa cụ thể: Số năm thu nhập để mua {dt_chuan} m² "
-                f"(quy đổi từ đơn giá triệu/m²)"
-            ),
-            duong_dan_ra=thu_muc / f"h5_so_nam_mua_nha_chuan_{dt_chuan}m2.png",
-            hau_to_so=" năm",
+        """Bieu do 5: So sanh so nam thu nhap cho 4 muc dien tich phap ly (25, 36, 50, 80 m2)."""
+        bang = self._bo_phan_tich.tong_hop_cac_muc_dien_tich(df)
+        cac_muc = [
+            int(m)
+            for m in self._cau_hinh["phan_tich"].get(
+                "cac_muc_dien_tich_minh_hoa", [25, 36, 50, 80]
+            )
+        ]
+        nhom_hien_thi = [
+            n
+            for n in ("Toàn TP.HCM", "Căn hộ chung cư", "Nhà riêng", "Đất")
+            if n in set(bang["nhom"])
+        ]
+        bang_ve = bang[bang["nhom"].isin(nhom_hien_thi)].copy()
+        bang_ve["thu_tu"] = bang_ve["nhom"].apply(nhom_hien_thi.index)
+        bang_ve = bang_ve.sort_values("thu_tu").reset_index(drop=True)
+
+        mau_muc = ["#2E8B57", "#1F5A8A", "#D97724", "#C0392B"]
+        nhan_muc = {
+            25: "25 m² (Tối thiểu căn hộ - QCVN 04)",
+            36: "36 m² (Tối thiểu tách thửa KV1)",
+            50: "50 m² (Tối thiểu tách thửa KV2)",
+            80: "80 m² (Tối thiểu tách thửa KV3)",
+        }
+
+        fig, ax = plt.subplots(figsize=(10.5, 5.8))
+        x = np.arange(len(bang_ve))
+        do_rong = 0.19
+        gia_tri_max = max(float(bang_ve[f"so_nam_{m}m2"].max()) for m in cac_muc)
+
+        for chi_so, m2 in enumerate(cac_muc):
+            lech = (chi_so - (len(cac_muc) - 1) / 2.0) * do_rong
+            cot = ax.bar(
+                x + lech,
+                bang_ve[f"so_nam_{m2}m2"],
+                width=do_rong,
+                label=nhan_muc.get(m2, f"{m2} m²"),
+                color=mau_muc[chi_so % len(mau_muc)],
+                edgecolor="white",
+            )
+            for thanh in cot:
+                cao = thanh.get_height()
+                if cao > 0:
+                    ax.text(
+                        thanh.get_x() + thanh.get_width() / 2.0,
+                        cao + gia_tri_max * 0.015,
+                        f"{cao:.1f}",
+                        ha="center",
+                        va="bottom",
+                        fontsize=8.2,
+                        fontweight="bold",
+                    )
+
+        ax.set_xticks(x)
+        ax.set_xticklabels(bang_ve["nhom"], fontsize=10.5)
+        ax.set_ylim(0, max(gia_tri_max * 1.18, 10.0))
+        ax.set_xlabel("Phạm vi / Loại hình bất động sản", fontsize=10.5)
+        ax.set_ylabel("Số năm thu nhập tương đương (năm)", fontsize=10.5)
+        ax.set_title(
+            "Số năm thu nhập tại 4 mốc diện tích tối thiểu pháp lý (25, 36, 50, 80 m²)",
+            fontsize=11.5,
+            fontweight="bold",
+            pad=12,
         )
+        ax.grid(axis="y", linestyle="--", alpha=0.4)
+        ax.set_axisbelow(True)
+        ax.legend(title="Mốc diện tích", frameon=True, loc="upper left")
+
+        return self._luu_hinh(fig, thu_muc / "h5_so_nam_theo_4_muc_dien_tich.png")
 
     def ve_tat_ca(
         self,

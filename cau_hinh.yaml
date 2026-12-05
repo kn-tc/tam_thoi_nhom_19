@@ -120,7 +120,12 @@ phan_tich:
     - "Nhóm 5"
   so_thang_mot_nam: 12
   he_so_quy_doi_trieu: 1000.0
-  dien_tich_chuan_m2: 70.0
+  dien_tich_chuan_m2: 60.0
+  cac_muc_dien_tich_minh_hoa:
+    - 25
+    - 36
+    - 50
+    - 80
   so_mau_toi_thieu_quan_huyen: 30
 
 bieu_do:

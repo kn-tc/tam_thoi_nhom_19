@@ -82,5 +82,5 @@ Tài liệu này mô tả đầy đủ ý nghĩa, kiểu dữ liệu, đơn vị
 | `Thu_Nhap_Thang_Trieu` | `float64` | triệu VND/tháng | `Bình quân chung / 1000` = `7,90` triệu VND/tháng (năm 2025). |
 | `Thu_Nhap_Nam_Trieu` | `float64` | triệu VND/năm | `(Bình quân chung * 12) / 1000` = `94,79` triệu VND/năm (năm 2025). |
 | `Thang_Thu_Nhap_1M2` | `float64` | tháng/m² | `round(Don_Gia_Trieu_M2 / Thu_Nhap_Thang_Trieu, 2)` — Đơn vị tổng quát: số tháng thu nhập để mua 1 m². |
-| `So_Nam_Chuan_70M2` | `float64` | năm | `round((Don_Gia_Trieu_M2 * 70) / Thu_Nhap_Nam_Trieu, 2)` — Quy đổi minh hoạ số năm mua 70 m². |
+| `So_Nam_Dien_Tich_Chuan` | `float64` | năm | `round((Don_Gia_Trieu_M2 * dien_tich_chuan_m2) / Thu_Nhap_Nam_Trieu, 2)` — Quy đổi minh hoạ số năm mua diện tích chuẩn (`60 m²` trong `cau_hinh.yaml`). |
 | `So_Nam_Thu_Nhap` | `float64` | năm | `round(Price / Thu_Nhap_Nam_Trieu, 2)` — Số năm theo tổng giá nguyên tin đăng. |
