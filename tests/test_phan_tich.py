@@ -82,8 +82,8 @@ def test_tra_loi_cau_hoi_truong_hop_thuong() -> None:
     assert kq == kq_ham
     assert len(bo_pt) == 6
     assert kq["quan_huyen_cao_nhat"] == "Quận 1"
-    assert kq["so_nam_noi_thanh"] > kq["so_nam_ngoai_thanh"]
-    assert kq["so_nam_nhom_1_can_ho"] > kq["so_nam_nhom_5_can_ho"]
+    assert kq["thang_1m2_noi_thanh"] > kq["thang_1m2_ngoai_thanh"]
+    assert kq["thang_1m2_nhom_1_can_ho"] > kq["thang_1m2_nhom_5_can_ho"]
     assert kq["ty_so_nhom_1_tren_nhom_5"] > 2.0
 
 

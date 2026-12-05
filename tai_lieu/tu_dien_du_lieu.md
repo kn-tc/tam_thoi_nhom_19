@@ -79,5 +79,8 @@ Tài liệu này mô tả đầy đủ ý nghĩa, kiểu dữ liệu, đơn vị
 | `Khu_Vuc` | `str` | Danh mục | 2 giá trị chuẩn: `Nội thành` (21.138 tin) và `Ngoại thành` (18.972 tin). |
 | `Nam_Thu_Nhap` | `int64` | Năm | Năm thu nhập mới nhất từ GSO (`2025`). |
 | `Bình quân chung`, `Nhóm 1`..`Nhóm 5` | `float64` | nghìn VND/người/tháng | Thu nhập bình quân tháng tương ứng của TP.HCM năm 2025 sau phép `merge` theo `Province`. |
+| `Thu_Nhap_Thang_Trieu` | `float64` | triệu VND/tháng | `Bình quân chung / 1000` = `7,90` triệu VND/tháng (năm 2025). |
 | `Thu_Nhap_Nam_Trieu` | `float64` | triệu VND/năm | `(Bình quân chung * 12) / 1000` = `94,79` triệu VND/năm (năm 2025). |
-| `So_Nam_Thu_Nhap` | `float64` | năm | `round(Price / Thu_Nhap_Nam_Trieu, 2)` — Số năm thu nhập bình quân tương đương để mua bất động sản đó. |
+| `Thang_Thu_Nhap_1M2` | `float64` | tháng/m² | `round(Don_Gia_Trieu_M2 / Thu_Nhap_Thang_Trieu, 2)` — Đơn vị tổng quát: số tháng thu nhập để mua 1 m². |
+| `So_Nam_Chuan_70M2` | `float64` | năm | `round((Don_Gia_Trieu_M2 * 70) / Thu_Nhap_Nam_Trieu, 2)` — Quy đổi minh hoạ số năm mua 70 m². |
+| `So_Nam_Thu_Nhap` | `float64` | năm | `round(Price / Thu_Nhap_Nam_Trieu, 2)` — Số năm theo tổng giá nguyên tin đăng. |

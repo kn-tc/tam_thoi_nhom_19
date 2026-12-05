@@ -101,8 +101,16 @@ class BoVeBieuDo:
         logger.info("Da xuat bieu do: %s (dpi=%d)", duong_dan, dpi)
         return duong_dan
 
-    def _ve_h1_loai_hinh_va_khu_vuc(self, df: pd.DataFrame, thu_muc: Path) -> Path:
-        """Bieu do 1: So nam thu nhap theo Loai hinh va Khu vuc (Noi thanh vs Ngoai thanh)."""
+    def _ve_cot_nhom_khu_vuc(
+        self,
+        df: pd.DataFrame,
+        cot_chi_so: str,
+        nhan_truc_y: str,
+        tieu_de: str,
+        duong_dan_ra: Path,
+        hau_to_so: str = "",
+    ) -> Path:
+        """Dung bieu do cot nhom so sanh Noi thanh vs Ngoai thanh theo 3 loai hinh."""
         bang = self._bo_phan_tich.tong_hop(df, ["Property Type", "Khu_Vuc"])
         loai_hinh = [
             lh
@@ -125,12 +133,13 @@ class BoVeBieuDo:
         fig, ax = plt.subplots(figsize=(9.5, 5.6))
         x = np.arange(len(loai_hinh))
         do_rong = 0.34 if len(khu_vuc_list) > 1 else 0.45
+        gia_tri_max = float(bang[cot_chi_so].max()) if not bang.empty else 1.0
 
         for chi_so, kv in enumerate(khu_vuc_list):
             gia_tri = []
             for lh in loai_hinh:
                 dong = bang[(bang["Property Type"] == lh) & (bang["Khu_Vuc"] == kv)]
-                gia_tri.append(float(dong["so_nam_trung_vi"].iloc[0]) if not dong.empty else 0.0)
+                gia_tri.append(float(dong[cot_chi_so].iloc[0]) if not dong.empty else 0.0)
             lech = (chi_so - (len(khu_vuc_list) - 1) / 2.0) * do_rong
             cot = ax.bar(
                 x + lech,
@@ -145,8 +154,8 @@ class BoVeBieuDo:
                 if cao > 0:
                     ax.text(
                         thanh.get_x() + thanh.get_width() / 2.0,
-                        cao + 1.2,
-                        f"{cao:.1f}",
+                        cao + gia_tri_max * 0.018,
+                        f"{cao:.1f}{hau_to_so}",
                         ha="center",
                         va="bottom",
                         fontsize=9.5,
@@ -155,28 +164,33 @@ class BoVeBieuDo:
 
         ax.set_xticks(x)
         ax.set_xticklabels(loai_hinh, fontsize=10.5)
-        ax.set_ylim(0, max(bang["so_nam_trung_vi"].max() * 1.18, 10.0))
+        ax.set_ylim(0, max(gia_tri_max * 1.18, 2.0))
         ax.set_xlabel("Loại hình bất động sản", fontsize=10.5)
-        ax.set_ylabel("Số năm thu nhập tương đương (năm)", fontsize=10.5)
-        ax.set_title(
-            "Số năm thu nhập bình quân để mua nhà theo loại hình và khu vực (TP.HCM 2025)",
-            fontsize=11.5,
-            fontweight="bold",
-            pad=12,
-        )
+        ax.set_ylabel(nhan_truc_y, fontsize=10.5)
+        ax.set_title(tieu_de, fontsize=11.5, fontweight="bold", pad=12)
         ax.grid(axis="y", linestyle="--", alpha=0.4)
         ax.set_axisbelow(True)
         ax.legend(title="Khu vực", frameon=True)
 
-        return self._luu_hinh(fig, thu_muc / "h1_so_nam_theo_loai_hinh_va_khu_vuc.png")
+        return self._luu_hinh(fig, duong_dan_ra)
+
+    def _ve_h1_loai_hinh_va_khu_vuc(self, df: pd.DataFrame, thu_muc: Path) -> Path:
+        """Bieu do 1: So thang thu nhap cho 1 m2 theo Loai hinh va Khu vuc."""
+        return self._ve_cot_nhom_khu_vuc(
+            df=df,
+            cot_chi_so="thang_thu_nhap_1m2",
+            nhan_truc_y="Số tháng thu nhập cho 1 m² (tháng/m²)",
+            tieu_de="Số tháng thu nhập bình quân để mua 1 m² theo loại hình và khu vực (2025)",
+            duong_dan_ra=thu_muc / "h1_thang_thu_nhap_1m2_loai_hinh_khu_vuc.png",
+        )
 
     def _ve_h2_xep_hang_quan_huyen(self, df: pd.DataFrame, thu_muc: Path) -> Path:
-        """Bieu do 2: Xep hang so nam thu nhap trung vi theo Quan/Huyen/TP. Thu Duc."""
+        """Bieu do 2: Xep hang so thang thu nhap cho 1 m2 theo Quan/Huyen/TP. Thu Duc."""
         bang = self._bo_phan_tich.tong_hop(df, ["Quan_Huyen", "Khu_Vuc"])
         nguong_mau = int(self._cau_hinh["phan_tich"]["so_mau_toi_thieu_quan_huyen"])
         loc = bang[bang["so_tin"] >= nguong_mau]
         du_lieu_ve = loc if len(loc) >= 3 else bang
-        du_lieu_ve = du_lieu_ve.sort_values("so_nam_trung_vi", ascending=True).reset_index(
+        du_lieu_ve = du_lieu_ve.sort_values("thang_thu_nhap_1m2", ascending=True).reset_index(
             drop=True
         )
 
@@ -185,26 +199,28 @@ class BoVeBieuDo:
             bd_cfg["mau_noi_thanh"] if kv == "Nội thành" else bd_cfg["mau_ngoai_thanh"]
             for kv in du_lieu_ve["Khu_Vuc"]
         ]
-        trung_vi_tp = float(np.median(df["So_Nam_Thu_Nhap"].dropna().to_numpy(dtype=float)))
+        trung_vi_tp = float(
+            np.median(df["Thang_Thu_Nhap_1M2"].dropna().to_numpy(dtype=float))
+        )
 
         chieu_cao = max(5.5, 0.38 * len(du_lieu_ve) + 1.8)
         fig, ax = plt.subplots(figsize=(10.5, chieu_cao))
         y = np.arange(len(du_lieu_ve))
-        cot = ax.barh(y, du_lieu_ve["so_nam_trung_vi"], color=mau_sac, edgecolor="white")
+        cot = ax.barh(y, du_lieu_ve["thang_thu_nhap_1m2"], color=mau_sac, edgecolor="white")
 
         ax.axvline(
             trung_vi_tp,
             color="#333333",
             linestyle="--",
             linewidth=1.3,
-            label=f"Trung vị toàn TP.HCM ({trung_vi_tp:.1f} năm)",
         )
+        gia_tri_max = float(du_lieu_ve["thang_thu_nhap_1m2"].max())
         for thanh in cot:
             rong = thanh.get_width()
             ax.text(
-                rong + 1.5,
+                rong + max(gia_tri_max * 0.015, 0.25),
                 thanh.get_y() + thanh.get_height() / 2.0,
-                f"{rong:.1f} năm",
+                f"{rong:.1f} tháng/m²",
                 va="center",
                 ha="left",
                 fontsize=8.5,
@@ -218,7 +234,7 @@ class BoVeBieuDo:
                 color="#333333",
                 linestyle="--",
                 linewidth=1.3,
-                label=f"Trung vị toàn TP.HCM ({trung_vi_tp:.1f} năm)",
+                label=f"Trung vị toàn TP.HCM ({trung_vi_tp:.1f} tháng/m²)",
             ),
             Patch(facecolor=bd_cfg["mau_noi_thanh"], label="Nội thành"),
             Patch(facecolor=bd_cfg["mau_ngoai_thanh"], label="Ngoại thành"),
@@ -226,11 +242,11 @@ class BoVeBieuDo:
 
         ax.set_yticks(y)
         ax.set_yticklabels(du_lieu_ve["Quan_Huyen"], fontsize=9.2)
-        ax.set_xlim(0, max(du_lieu_ve["so_nam_trung_vi"].max() * 1.18, 10.0))
-        ax.set_xlabel("Số năm thu nhập bình quân tương đương (năm)", fontsize=10.5)
+        ax.set_xlim(0, max(gia_tri_max * 1.22, 5.0))
+        ax.set_xlabel("Số tháng thu nhập bình quân cho 1 m² (tháng/m²)", fontsize=10.5)
         ax.set_ylabel("Đơn vị địa bàn (Quận / Huyện / Khu vực mở rộng)", fontsize=10.5)
         ax.set_title(
-            "Xếp hạng số năm thu nhập để mua nhà/đất theo từng địa bàn tại TP.HCM (2025)",
+            "Xếp hạng số tháng thu nhập để mua 1 m² theo từng địa bàn tại TP.HCM (2025)",
             fontsize=11.5,
             fontweight="bold",
             pad=12,
@@ -239,17 +255,17 @@ class BoVeBieuDo:
         ax.set_axisbelow(True)
         ax.legend(handles=chu_giai, loc="lower right", frameon=True)
 
-        return self._luu_hinh(fig, thu_muc / "h2_so_nam_theo_quan_huyen.png")
+        return self._luu_hinh(fig, thu_muc / "h2_thang_thu_nhap_1m2_theo_quan_huyen.png")
 
     def _ve_h3_ma_tran_5_nhom_thu_nhap(self, df: pd.DataFrame, thu_muc: Path) -> Path:
-        """Bieu do 3: Heatmap 5 nhom thu nhap GSO x 3 loai hinh bat dong san."""
+        """Bieu do 3: Heatmap 5 nhom thu nhap GSO x 3 loai hinh theo don vi thang/m2."""
         pt_cfg = self._cau_hinh["phan_tich"]
         cac_nhom = list(pt_cfg["cac_nhom_thu_nhap"])
         cot_bq = pt_cfg["cot_thu_nhap_binh_quan"]
 
         if all(c in df.columns for c in [cot_bq] + cac_nhom):
             bang_5n = self._bo_phan_tich.tong_hop_5_nhom_thu_nhap(df)
-            cac_cot_hien_thi = [f"so_nam_{c}" for c in cac_nhom] + [f"so_nam_{cot_bq}"]
+            cac_cot_hien_thi = [f"thang_1m2_{c}" for c in cac_nhom] + [f"thang_1m2_{cot_bq}"]
             nhan_cot = [
                 "Nhóm 1\n(Thấp nhất)",
                 "Nhóm 2",
@@ -271,7 +287,7 @@ class BoVeBieuDo:
                     ax.text(
                         j,
                         i,
-                        f"{gt:.1f}\nnăm",
+                        f"{gt:.1f}\ntháng",
                         ha="center",
                         va="center",
                         color=mau_chu,
@@ -286,22 +302,22 @@ class BoVeBieuDo:
             ax.set_xlabel("Nhóm thu nhập bình quân đầu người (GSO 2025)", fontsize=10.5)
             ax.set_ylabel("Loại hình bất động sản", fontsize=10.5)
             ax.set_title(
-                "Số năm thu nhập tương đương theo 5 nhóm thu nhập và loại hình nhà ở (2025)",
+                "Số tháng thu nhập để mua 1 m² theo 5 nhóm thu nhập và loại hình (2025)",
                 fontsize=11.5,
                 fontweight="bold",
                 pad=12,
             )
             thanh_mau = fig.colorbar(anh, ax=ax, pad=0.02)
-            thanh_mau.set_label("Số năm thu nhập (năm)", fontsize=10)
-            return self._luu_hinh(fig, thu_muc / "h3_ma_tran_nhom_thu_nhap_va_loai_hinh.png")
+            thanh_mau.set_label("Số tháng thu nhập (tháng/m²)", fontsize=10)
+            return self._luu_hinh(fig, thu_muc / "h3_ma_tran_nhom_thu_nhap_1m2.png")
 
         # Du phong cho du lieu mau nho khong co 5 cot nhom thu nhap
         bang = self._bo_phan_tich.tong_hop(df, ["Property Type"])
         fig, ax = plt.subplots(figsize=(8.5, 4.8))
         y = np.arange(len(bang))
-        ax.hlines(y, bang["so_nam_p25"], bang["so_nam_p75"], color="#1F5A8A", linewidth=4)
+        ax.hlines(y, bang["thang_1m2_p25"], bang["thang_1m2_p75"], color="#1F5A8A", linewidth=4)
         ax.scatter(
-            bang["so_nam_trung_vi"],
+            bang["thang_thu_nhap_1m2"],
             y,
             color="#C0392B",
             s=70,
@@ -310,13 +326,13 @@ class BoVeBieuDo:
         )
         ax.set_yticks(y)
         ax.set_yticklabels(bang["Property Type"])
-        ax.set_xlim(0, max(bang["so_nam_p75"].max() * 1.15, 10.0))
-        ax.set_xlabel("Số năm thu nhập tương đương (năm)")
+        ax.set_xlim(0, max(bang["thang_1m2_p75"].max() * 1.15, 5.0))
+        ax.set_xlabel("Số tháng thu nhập cho 1 m² (tháng/m²)")
         ax.set_ylabel("Loại hình bất động sản")
-        ax.set_title("Khoảng tứ phân vị (P25 - P50 - P75) số năm thu nhập theo loại hình")
+        ax.set_title("Khoảng tứ phân vị (P25 - P50 - P75) số tháng thu nhập cho 1 m²")
         ax.grid(axis="x", linestyle="--", alpha=0.4)
         ax.legend()
-        return self._luu_hinh(fig, thu_muc / "h3_ma_tran_nhom_thu_nhap_va_loai_hinh.png")
+        return self._luu_hinh(fig, thu_muc / "h3_ma_tran_nhom_thu_nhap_1m2.png")
 
     def _ve_h4_xu_huong_thu_nhap(
         self,
@@ -358,20 +374,19 @@ class BoVeBieuDo:
             ax.legend(loc="upper left", frameon=True)
             return self._luu_hinh(fig, thu_muc / "h4_xu_huong_thu_nhap_tphcm_2010_2025.png")
 
-        # Truong hop goi doc lap ve_bieu_do(df, thu_muc_ra) khi khong co bang GSO nhieu nam
         bang = self._bo_phan_tich.tong_hop(df, ["Property Type"])
         fig, ax = plt.subplots(figsize=(9.0, 5.0))
         y = np.arange(len(bang))
         ax.hlines(
             y,
-            bang["so_nam_p25"],
-            bang["so_nam_p75"],
+            bang["thang_1m2_p25"],
+            bang["thang_1m2_p75"],
             color="#1F5A8A",
             linewidth=5,
             label="Khoảng P25 - P75",
         )
         ax.scatter(
-            bang["so_nam_trung_vi"],
+            bang["thang_thu_nhap_1m2"],
             y,
             color="#C0392B",
             s=80,
@@ -380,17 +395,32 @@ class BoVeBieuDo:
         )
         ax.set_yticks(y)
         ax.set_yticklabels(bang["Property Type"], fontsize=10)
-        ax.set_xlim(0, max(bang["so_nam_p75"].max() * 1.18, 10.0))
-        ax.set_xlabel("Số năm thu nhập tương đương (năm)", fontsize=10.5)
+        ax.set_xlim(0, max(bang["thang_1m2_p75"].max() * 1.18, 5.0))
+        ax.set_xlabel("Số tháng thu nhập cho 1 m² (tháng/m²)", fontsize=10.5)
         ax.set_ylabel("Loại hình bất động sản", fontsize=10.5)
         ax.set_title(
-            "Phân bố số năm thu nhập (P25 - Trung vị - P75) theo loại hình nhà ở",
+            "Phân bố số tháng thu nhập cho 1 m² (P25 - Trung vị - P75) theo loại hình",
             fontsize=11.5,
             fontweight="bold",
         )
         ax.grid(axis="x", linestyle="--", alpha=0.4)
         ax.legend(frameon=True)
-        return self._luu_hinh(fig, thu_muc / "h4_phan_bo_so_nam_theo_loai_hinh.png")
+        return self._luu_hinh(fig, thu_muc / "h4_phan_bo_thang_thu_nhap_1m2.png")
+
+    def _ve_h5_minh_hoa_dien_tich_chuan(self, df: pd.DataFrame, thu_muc: Path) -> Path:
+        """Bieu do 5: Quy doi cu the sang so nam mua nha chuan 70 m2 de de hinh dung."""
+        dt_chuan = int(self._cau_hinh["phan_tich"].get("dien_tich_chuan_m2", 70))
+        return self._ve_cot_nhom_khu_vuc(
+            df=df,
+            cot_chi_so="so_nam_chuan_70m2",
+            nhan_truc_y=f"Số năm thu nhập cho diện tích {dt_chuan} m² (năm)",
+            tieu_de=(
+                f"Minh họa cụ thể: Số năm thu nhập để mua {dt_chuan} m² "
+                f"(quy đổi từ đơn giá triệu/m²)"
+            ),
+            duong_dan_ra=thu_muc / f"h5_so_nam_mua_nha_chuan_{dt_chuan}m2.png",
+            hau_to_so=" năm",
+        )
 
     def ve_tat_ca(
         self,
@@ -423,6 +453,7 @@ class BoVeBieuDo:
             self._ve_h2_xep_hang_quan_huyen(du_lieu, thu_muc),
             self._ve_h3_ma_tran_5_nhom_thu_nhap(du_lieu, thu_muc),
             self._ve_h4_xu_huong_thu_nhap(du_lieu, thu_muc, df_thu_nhap_nam),
+            self._ve_h5_minh_hoa_dien_tich_chuan(du_lieu, thu_muc),
         ]
         self._cac_tep_da_xuat = danh_sach_hinh
         return danh_sach_hinh

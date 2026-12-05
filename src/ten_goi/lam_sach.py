@@ -580,9 +580,20 @@ class BoHopNhatDuLieu:
         cot_bq = pt_cfg["cot_thu_nhap_binh_quan"]
         so_thang = float(pt_cfg["so_thang_mot_nam"])
         he_so = float(pt_cfg["he_so_quy_doi_trieu"])
+        dt_chuan = float(pt_cfg.get("dien_tich_chuan_m2", 70.0))
 
-        thu_nhap_nam = (bang_gop[cot_bq].to_numpy(dtype=float) * so_thang) / he_so
+        thu_nhap_thang_trieu = bang_gop[cot_bq].to_numpy(dtype=float) / he_so
+        thu_nhap_nam = thu_nhap_thang_trieu * so_thang
+        don_gia_mang = bang_gop["Don_Gia_Trieu_M2"].to_numpy(dtype=float)
+
+        bang_gop["Thu_Nhap_Thang_Trieu"] = np.round(thu_nhap_thang_trieu, 4)
         bang_gop["Thu_Nhap_Nam_Trieu"] = np.round(thu_nhap_nam, 2)
+        bang_gop["Thang_Thu_Nhap_1M2"] = np.round(
+            np.divide(don_gia_mang, thu_nhap_thang_trieu), 2
+        )
+        bang_gop["So_Nam_Chuan_70M2"] = np.round(
+            np.divide(don_gia_mang * dt_chuan, thu_nhap_nam), 2
+        )
         bang_gop["So_Nam_Thu_Nhap"] = np.round(
             np.divide(bang_gop["Price"].to_numpy(dtype=float), thu_nhap_nam),
             2,
