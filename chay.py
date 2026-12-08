@@ -206,6 +206,7 @@ def chay_giai_doan_phan_tich(
     bang_loai_kv = bo_pt.tong_hop(df_phan_tich, ["Property Type", "Khu_Vuc"])
     bang_quan_huyen = bo_pt.tong_hop(df_phan_tich, ["Quan_Huyen", "Khu_Vuc"])
     bang_5_nhom = bo_pt.tong_hop_5_nhom_thu_nhap(df_phan_tich)
+    bang_4_muc = bo_pt.tong_hop_cac_muc_dien_tich(df_phan_tich)
     ket_qua = bo_pt.tra_loi_cau_hoi(df_phan_tich)
 
     thu_muc_bang = cau_hinh.lay_duong_dan("ket_qua_bang")
@@ -215,16 +216,19 @@ def chay_giai_doan_phan_tich(
     tep_b2 = thu_muc_bang / "b2_tong_hop_theo_quan_huyen.csv"
     tep_b3 = thu_muc_bang / "b3_so_nam_theo_5_nhom_thu_nhap.csv"
     tep_b4 = thu_muc_bang / "b4_chuoi_thu_nhap_tphcm_2010_2025.csv"
+    tep_b5 = thu_muc_bang / "b5_so_nam_theo_4_muc_dien_tich.csv"
 
     bang_loai_kv.to_csv(tep_b1, index=False, encoding="utf-8")
     bang_quan_huyen.to_csv(tep_b2, index=False, encoding="utf-8")
     bang_5_nhom.to_csv(tep_b3, index=False, encoding="utf-8")
     if not df_thu_nhap_nam.empty:
         df_thu_nhap_nam.to_csv(tep_b4, index=False, encoding="utf-8")
+    bang_4_muc.to_csv(tep_b5, index=False, encoding="utf-8")
 
     cac_bang = [tep_b1, tep_b2, tep_b3]
     if tep_b4.exists():
         cac_bang.append(tep_b4)
+    cac_bang.append(tep_b5)
 
     if meta_lam_sach is None:
         tep_meta = cau_hinh.lay_duong_dan("interim_bds_sach").parent / "thong_tin_lam_sach.json"
