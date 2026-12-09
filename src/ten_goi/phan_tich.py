@@ -1,15 +1,23 @@
+"""Cac lop va ham tinh chi so kha nang tiep can nha o va tra loi cau hoi phan tich.
+
+Quy uoc: P la gia chao ban (trieu dong), A la dien tich (m2), Y la thu nhap binh quan dau
+nguoi mot thang (trieu dong). Cac chi so tinh tren trung vi, chi lam tron khi hien thi.
+"""
+
+import itertools
 import logging
+
 import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
-from .lop_co_so import DuLieuRongError, ThieuCotError
+from .lop_co_so import DuLieuRongError, GiaTriKhongHopLeError, ThieuCotError
 
 logger = logging.getLogger(__name__)
 
 
 class BoPhanTich:
-    """Lop tong hop thong ke mo ta theo don vi m2 va quy chuan dien tich nha o."""
+    """Lop tinh chi so gia/thu nhap theo nhom va rut ra cac con so tra loi cau hoi."""
 
     COT_CO_BAN = ("Price", "Area", "Property Type", "Quan_Huyen", "Khu_Vuc")
 
@@ -17,7 +25,7 @@ class BoPhanTich:
         """Khoi tao bo phan tich voi doi tuong cau hinh (quan he chua).
 
         Tham so:
-            cau_hinh: doi tuong CauHinh chua tham so phan tich. Neu None se nap mac dinh.
+            cau_hinh: doi tuong CauHinh chua tham so phan tich; None thi nap mac dinh.
 
         Tra ve:
             None.
@@ -60,7 +68,7 @@ class BoPhanTich:
         return self._ket_qua_gan_nhat.copy()
 
     def __len__(self) -> int:
-        """Tra ve so dong du lieu da duoc phan tich gan nhat.
+        """Tra ve so dong du lieu da duoc chuan bi o lan phan tich gan nhat.
 
         Tham so:
             Khong co.
@@ -88,240 +96,206 @@ class BoPhanTich:
         return f"BoPhanTich(so_dong_phan_tich={self._so_dong_phan_tich})"
 
     @staticmethod
-    def quy_doi_thu_nhap_nam(
-        thu_nhap_thang_nghin: np.ndarray,
-        so_thang: int = 12,
-        he_so_trieu: float = 1000.0,
-    ) -> np.ndarray:
-        """Quy doi thu nhap thang (nghin VND) sang thu nhap nam (trieu VND) bang NumPy.
+    def tinh_chi_so(
+        gia: np.ndarray,
+        don_gia: np.ndarray,
+        thu_nhap_thang: float,
+        so_thang: int,
+        dien_tich_chuan: float,
+    ) -> dict[str, float]:
+        """Tinh bo chi so kha nang tiep can tu mang gia va don gia cua mot nhom tin.
+
+        Cong thuc: pir_tong_gia = median(P)/(12Y); thang_1m2 = median(P/A)/Y;
+        pir_dien_tich_chuan = A_ref*median(P/A)/(12Y); suc_mua = 12Y/median(P/A).
 
         Tham so:
-            thu_nhap_thang_nghin: mang NumPy thu nhap binh quan thang (nghin VND).
-            so_thang: so thang trong mot nam (mac dinh 12).
-            he_so_trieu: he so doi tu nghin dong sang trieu dong (mac dinh 1000.0).
+            gia: mang gia chao ban P (trieu dong).
+            don_gia: mang don gia P/A (trieu dong/m2).
+            thu_nhap_thang: Y, thu nhap binh quan dau nguoi mot thang (trieu dong).
+            so_thang: so thang trong mot nam.
+            dien_tich_chuan: A_ref (m2).
 
         Tra ve:
-            Mang NumPy thu nhap nam tinh theo don vi trieu VND/nam.
+            Tu dien cac chi so (chua lam tron).
 
         Ngoai le:
-            Khong co.
+            GiaTriKhongHopLeError: khi Y khong duong/khong huu han hoac mang rong.
         """
-        mang = np.asarray(thu_nhap_thang_nghin, dtype=float)
-        return (mang * float(so_thang)) / float(he_so_trieu)
+        if not np.isfinite(thu_nhap_thang) or thu_nhap_thang <= 0:
+            raise GiaTriKhongHopLeError(f"Thu nhap thang phai duong, nhan: {thu_nhap_thang}")
+        if gia.size == 0 or don_gia.size == 0:
+            raise GiaTriKhongHopLeError("Khong the tinh chi so tren nhom rong.")
+        thu_nhap_nam = thu_nhap_thang * so_thang
+        p25, p50, p75 = np.percentile(gia, [25, 50, 75])
+        dg25, dg50, dg75 = np.percentile(don_gia, [25, 50, 75])
+        return {
+            "gia_p25_trieu": float(p25),
+            "gia_trung_vi_trieu": float(p50),
+            "gia_p75_trieu": float(p75),
+            "don_gia_p25_trieu_m2": float(dg25),
+            "don_gia_trung_vi_trieu_m2": float(dg50),
+            "don_gia_p75_trieu_m2": float(dg75),
+            "thu_nhap_thang_trieu": float(thu_nhap_thang),
+            "pir_tong_gia_p25_nam": float(p25 / thu_nhap_nam),
+            "pir_tong_gia_nam": float(p50 / thu_nhap_nam),
+            "pir_tong_gia_p75_nam": float(p75 / thu_nhap_nam),
+            "thang_thu_nhap_1m2": float(dg50 / thu_nhap_thang),
+            "pir_dien_tich_chuan_nam": float(dien_tich_chuan * dg50 / thu_nhap_nam),
+            "suc_mua_m2_moi_nam": float(thu_nhap_nam / dg50),
+        }
 
     def chuan_bi_du_lieu(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Kiem tra dau vao va bo sung cac cot chi so theo m2, 70m2 va tong gia.
+        """Kiem tra dau vao va bo sung Don_Gia_Trieu_M2, Thu_Nhap_Thang_Trieu.
 
         Tham so:
             df: bang du lieu da lam sach va hop nhat thu nhap.
 
         Tra ve:
-            Ban sao DataFrame da co day du Don_Gia_Trieu_M2, Thang_Thu_Nhap_1M2,
-            So_Nam_Dien_Tich_Chuan va So_Nam_Thu_Nhap.
+            Ban sao DataFrame co them cot don gia va thu nhap thang (trieu dong).
 
         Ngoai le:
             DuLieuRongError: khi bang rong hoac cot gia/thu nhap toan NaN.
             ThieuCotError: khi thieu cot bat buoc.
+            GiaTriKhongHopLeError: khi dien tich hoac thu nhap <= 0 hoac vo han.
         """
-        if df.empty:
-            raise DuLieuRongError("Bang du lieu phan tich rong (0 dong).")
-
-        cot_thieu = [cot for cot in self.COT_CO_BAN if cot not in df.columns]
+        pt_cfg = self._cau_hinh["phan_tich"]
+        cot_bq = pt_cfg["cot_thu_nhap_binh_quan"]
+        cot_thieu = [c for c in (*self.COT_CO_BAN, cot_bq) if c not in df.columns]
         if cot_thieu:
             raise ThieuCotError(f"Bang du lieu phan tich thieu cot bat buoc: {cot_thieu}")
-
-        if df["Price"].isna().all():
-            raise DuLieuRongError("Cot 'Price' chua toan gia tri thieu (NaN).")
+        if df.empty:
+            raise DuLieuRongError("Bang du lieu phan tich rong (0 dong).")
+        for cot in ("Price", "Area", cot_bq):
+            if df[cot].isna().all():
+                raise DuLieuRongError(f"Cot '{cot}' chua toan gia tri thieu (NaN).")
 
         ban_sao = df.copy()
-        gia = ban_sao["Price"].to_numpy(dtype=float)
-        dt = ban_sao["Area"].to_numpy(dtype=float)
-        if "Don_Gia_Trieu_M2" not in ban_sao.columns:
-            ban_sao["Don_Gia_Trieu_M2"] = np.round(np.divide(gia, dt), 2)
-        don_gia = ban_sao["Don_Gia_Trieu_M2"].to_numpy(dtype=float)
+        dien_tich = ban_sao["Area"].to_numpy(dtype=float)
+        thu_nhap = ban_sao[cot_bq].to_numpy(dtype=float)
+        if np.any(~np.isfinite(dien_tich) | (dien_tich <= 0)):
+            raise GiaTriKhongHopLeError("Cot 'Area' co gia tri <= 0, thieu hoac vo han.")
+        if np.any(~np.isfinite(thu_nhap) | (thu_nhap <= 0)):
+            raise GiaTriKhongHopLeError(f"Cot '{cot_bq}' co gia tri <= 0, thieu hoac vo han.")
 
-        pt_cfg = self._cau_hinh["phan_tich"]
-        so_thang = int(pt_cfg["so_thang_mot_nam"])
-        he_so = float(pt_cfg["he_so_quy_doi_trieu"])
-        dt_chuan = float(pt_cfg.get("dien_tich_chuan_m2", 60.0))
-
-        if "Thu_Nhap_Nam_Trieu" not in ban_sao.columns:
-            if "So_Nam_Thu_Nhap" in ban_sao.columns:
-                so_nam_tam = ban_sao["So_Nam_Thu_Nhap"].to_numpy(dtype=float)
-                thu_nhap_nam = np.divide(gia, so_nam_tam)
-            else:
-                cot_bq = pt_cfg["cot_thu_nhap_binh_quan"]
-                if cot_bq not in ban_sao.columns:
-                    raise ThieuCotError(
-                        f"Bang du lieu thieu ca 'So_Nam_Thu_Nhap' lan '{cot_bq}'."
-                    )
-                if ban_sao[cot_bq].isna().all():
-                    raise DuLieuRongError(f"Cot '{cot_bq}' chua toan gia tri thieu (NaN).")
-                thu_nhap_nam = self.quy_doi_thu_nhap_nam(
-                    ban_sao[cot_bq].to_numpy(dtype=float),
-                    so_thang=so_thang,
-                    he_so_trieu=he_so,
-                )
-            ban_sao["Thu_Nhap_Nam_Trieu"] = np.round(thu_nhap_nam, 2)
-
-        thu_nhap_nam = ban_sao["Thu_Nhap_Nam_Trieu"].to_numpy(dtype=float)
-        thu_nhap_thang = thu_nhap_nam / float(so_thang)
-        if "Thu_Nhap_Thang_Trieu" not in ban_sao.columns:
-            ban_sao["Thu_Nhap_Thang_Trieu"] = np.round(thu_nhap_thang, 4)
-
-        if "So_Nam_Thu_Nhap" not in ban_sao.columns:
-            ban_sao["So_Nam_Thu_Nhap"] = np.round(np.divide(gia, thu_nhap_nam), 2)
-        if "Thang_Thu_Nhap_1M2" not in ban_sao.columns:
-            ban_sao["Thang_Thu_Nhap_1M2"] = np.round(
-                np.divide(don_gia, thu_nhap_thang), 2
-            )
-        if "So_Nam_Dien_Tich_Chuan" not in ban_sao.columns:
-            ban_sao["So_Nam_Dien_Tich_Chuan"] = np.round(
-                np.divide(don_gia * dt_chuan, thu_nhap_nam), 2
-            )
-
-        if ban_sao["Thang_Thu_Nhap_1M2"].isna().all():
-            raise DuLieuRongError("Cot 'Thang_Thu_Nhap_1M2' chua toan gia tri thieu (NaN).")
-
+        ban_sao["Don_Gia_Trieu_M2"] = ban_sao["Price"].to_numpy(dtype=float) / dien_tich
+        ban_sao["Thu_Nhap_Thang_Trieu"] = thu_nhap / float(pt_cfg["he_so_quy_doi_trieu"])
         self._so_dong_phan_tich = len(ban_sao)
         return ban_sao
 
+    def _chi_so_nhom(self, nhom: pd.DataFrame, thu_nhap_thang: float) -> dict[str, object]:
+        """Tinh so tin va bo chi so cho mot nhom tin dang voi muc thu nhap cho truoc."""
+        pt_cfg = self._cau_hinh["phan_tich"]
+        dong: dict[str, object] = {
+            "so_tin": int(len(nhom)),
+            "du_mau": bool(len(nhom) >= int(pt_cfg["so_mau_toi_thieu"])),
+            "dien_tich_trung_vi_m2": float(nhom["Area"].median()),
+        }
+        dong.update(
+            self.tinh_chi_so(
+                nhom["Price"].to_numpy(dtype=float),
+                nhom["Don_Gia_Trieu_M2"].to_numpy(dtype=float),
+                thu_nhap_thang,
+                int(pt_cfg["so_thang_mot_nam"]),
+                float(pt_cfg["dien_tich_chuan_m2"]),
+            )
+        )
+        return dong
+
     def tong_hop(self, df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
-        """Tong hop thong ke mo ta theo don vi m2, quy chuan 70m2 va tong gia.
+        """Tong hop so tin, phan vi gia/don gia va chi so nam thu nhap theo cac cot nhom.
+
+        Khi nhom theo tu hai cot, moi to hop (cac cot dau da quan sat) x (muc cua cot cuoi)
+        deu co mot dong; to hop khong co tin ghi so_tin = 0 va chi so de trong.
 
         Tham so:
             df: bang du lieu da lam sach va hop nhat thu nhap.
-            theo: danh sach ten cot dung de gom nhom (VD: ['Khu_Vuc', 'Property Type']).
+            theo: danh sach ten cot dung de nhom.
 
         Tra ve:
-            Bang tong hop gom: so_tin, don_gia_trung_vi_trieu_m2, thang_thu_nhap_1m2,
-            so_m2_moi_nam, so_nam_chuan_70m2, gia_trung_vi_trieu va so_nam_trung_vi.
+            Bang moi, moi dong la mot nhom, kem so_tin, du_mau, P25/P50/P75 gia va don gia,
+            pir_tong_gia_nam, thang_thu_nhap_1m2, pir_dien_tich_chuan_nam, suc_mua_m2_moi_nam.
 
         Ngoai le:
             ThieuCotError: khi `theo` rong hoac mot ten cot trong `theo` khong co trong df.
-            DuLieuRongError: khi df rong hoac cot gia/so nam toan NaN.
+            DuLieuRongError: khi df rong hoac cot gia/thu nhap toan NaN.
         """
         if not theo:
-            raise ThieuCotError("Danh sach cot gom nhom `theo` khong duoc rong.")
-        cot_thieu_nhom = [cot for cot in theo if cot not in df.columns]
-        if cot_thieu_nhom:
-            raise ThieuCotError(
-                f"Cot gom nhom khong ton tai trong bang du lieu: {cot_thieu_nhom}"
-            )
-
+            raise ThieuCotError("Danh sach cot nhom `theo` khong duoc rong.")
+        cot_thieu = [cot for cot in theo if cot not in df.columns]
+        if cot_thieu:
+            raise ThieuCotError(f"Cot nhom khong ton tai trong bang du lieu: {cot_thieu}")
         du_lieu = self.chuan_bi_du_lieu(df)
+
+        nhom_theo_khoa = {
+            (k if isinstance(k, tuple) else (k,)): g
+            for k, g in du_lieu.groupby(theo, sort=True, dropna=False)
+        }
+        if len(theo) == 1:
+            cac_khoa = sorted(nhom_theo_khoa)
+        else:
+            dau = sorted({k[:-1] for k in nhom_theo_khoa})
+            cuoi = sorted(du_lieu[theo[-1]].dropna().unique().tolist())
+            cac_khoa = [(*d, c) for d, c in itertools.product(dau, cuoi)]
+
         cac_dong: list[dict[str, object]] = []
-
-        for khoa, nhom in du_lieu.groupby(theo, dropna=False, sort=True):
-            gia = nhom["Price"].dropna().to_numpy(dtype=float)
-            don_gia = nhom["Don_Gia_Trieu_M2"].dropna().to_numpy(dtype=float)
-            thang_1m2 = nhom["Thang_Thu_Nhap_1M2"].dropna().to_numpy(dtype=float)
-            so_nam_chuan = nhom["So_Nam_Dien_Tich_Chuan"].dropna().to_numpy(dtype=float)
-            so_nam = nhom["So_Nam_Thu_Nhap"].dropna().to_numpy(dtype=float)
-            tn_nam = float(np.median(nhom["Thu_Nhap_Nam_Trieu"].dropna().to_numpy(dtype=float)))
-            if len(gia) == 0 or len(thang_1m2) == 0:
-                continue
-
-            dg_tv = float(np.median(don_gia))
-            gia_tri_khoa = khoa if isinstance(khoa, tuple) else (khoa,)
-            dong: dict[str, object] = {
-                cot: val for cot, val in zip(theo, gia_tri_khoa, strict=True)
-            }
-            dong.update(
-                {
-                    "so_tin": int(len(thang_1m2)),
-                    "don_gia_trung_vi_trieu_m2": round(dg_tv, 2),
-                    "don_gia_p25_trieu_m2": round(float(np.percentile(don_gia, 25)), 2),
-                    "don_gia_p75_trieu_m2": round(float(np.percentile(don_gia, 75)), 2),
-                    "thang_thu_nhap_1m2": round(float(np.median(thang_1m2)), 2),
-                    "thang_1m2_p25": round(float(np.percentile(thang_1m2, 25)), 2),
-                    "thang_1m2_p75": round(float(np.percentile(thang_1m2, 75)), 2),
-                    "so_m2_moi_nam": round(tn_nam / dg_tv, 2) if dg_tv > 0 else 0.0,
-                    "so_nam_dien_tich_chuan": round(float(np.median(so_nam_chuan)), 2),
-                    "gia_trung_vi_trieu": round(float(np.median(gia)), 2),
-                    "gia_trung_binh_trieu": round(float(np.mean(gia)), 2),
-                    "so_nam_trung_vi": round(float(np.median(so_nam)), 2),
-                    "so_nam_p25": round(float(np.percentile(so_nam, 25)), 2),
-                    "so_nam_p75": round(float(np.percentile(so_nam, 75)), 2),
-                }
-            )
+        for khoa in cac_khoa:
+            dong: dict[str, object] = dict(zip(theo, khoa, strict=True))
+            nhom = nhom_theo_khoa.get(khoa)
+            if nhom is None:
+                dong.update({"so_tin": 0, "du_mau": False})
+            else:
+                y = float(nhom["Thu_Nhap_Thang_Trieu"].median())
+                dong.update(self._chi_so_nhom(nhom, y))
             cac_dong.append(dong)
+        return pd.DataFrame(cac_dong)
 
-        bang_kq = pd.DataFrame(cac_dong)
-        if not bang_kq.empty:
-            bang_kq = bang_kq.sort_values(
-                by=["thang_thu_nhap_1m2", "so_tin"], ascending=[False, False]
-            ).reset_index(drop=True)
-        return bang_kq
-
-    def tong_hop_5_nhom_thu_nhap(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Tinh so thang thu nhap cho 1m2 theo 5 nhom thu nhap GSO va tung loai hinh.
+    def tong_hop_nhom_thu_nhap(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Tinh chi so nam thu nhap theo loai hinh cho binh quan chung va 5 nhom thu nhap.
 
         Tham so:
-            df: bang du lieu da hop nhat co cac cot 'Bình quân chung' va 'Nhóm 1'..'Nhóm 5'.
+            df: bang du lieu da hop nhat, co cot binh quan chung va 'Nhóm 1'..'Nhóm 5'.
 
         Tra ve:
-            Bang tong hop gom: loai_hinh, so_tin, don_gia_trung_vi_trieu_m2, so thang
-            thu nhap cho 1m2 cua tung nhom va so nam quy chuan 70m2 cho Binh quan chung.
+            Bang dang dai: Property Type, nhom_thu_nhap, thu_nhap_thang_trieu, so_tin,
+            pir_tong_gia_nam, thang_thu_nhap_1m2, pir_dien_tich_chuan_nam.
 
         Ngoai le:
             ThieuCotError: khi thieu cot nhom thu nhap.
             DuLieuRongError: khi bang du lieu rong.
+            GiaTriKhongHopLeError: khi thu nhap mot nhom <= 0.
         """
         du_lieu = self.chuan_bi_du_lieu(df)
         pt_cfg = self._cau_hinh["phan_tich"]
-        cot_bq = pt_cfg["cot_thu_nhap_binh_quan"]
-        cac_nhom = list(pt_cfg["cac_nhom_thu_nhap"])
-        tat_ca_cot_tn = [cot_bq] + cac_nhom
-
-        thieu = [c for c in tat_ca_cot_tn if c not in du_lieu.columns]
+        cac_cot = [pt_cfg["cot_thu_nhap_binh_quan"], *pt_cfg["cac_nhom_thu_nhap"]]
+        thieu = [c for c in cac_cot if c not in du_lieu.columns]
         if thieu:
             raise ThieuCotError(f"Bang du lieu thieu cac cot nhom thu nhap: {thieu}")
 
-        so_thang = int(pt_cfg["so_thang_mot_nam"])
         he_so = float(pt_cfg["he_so_quy_doi_trieu"])
-        dt_chuan = float(pt_cfg.get("dien_tich_chuan_m2", 60.0))
+        cac_dong: list[dict[str, object]] = []
+        for loai_hinh, nhom in du_lieu.groupby("Property Type", sort=True):
+            for cot in cac_cot:
+                y = float(nhom[cot].median()) / he_so
+                chi_so = self._chi_so_nhom(nhom, y)
+                cac_dong.append({
+                    "Property Type": loai_hinh,
+                    "nhom_thu_nhap": cot,
+                    "thu_nhap_thang_trieu": y,
+                    "so_tin": chi_so["so_tin"],
+                    "pir_tong_gia_nam": chi_so["pir_tong_gia_nam"],
+                    "thang_thu_nhap_1m2": chi_so["thang_thu_nhap_1m2"],
+                    "pir_dien_tich_chuan_nam": chi_so["pir_dien_tich_chuan_nam"],
+                })
+        return pd.DataFrame(cac_dong)
 
-        ket_qua_dong: list[dict[str, object]] = []
-        for loai_hinh, nhom_df in du_lieu.groupby("Property Type", sort=True):
-            dg_tv = float(np.median(nhom_df["Don_Gia_Trieu_M2"].to_numpy(dtype=float)))
-            dong: dict[str, object] = {
-                "Property Type": str(loai_hinh),
-                "so_tin": int(len(nhom_df)),
-                "don_gia_trung_vi_trieu_m2": round(dg_tv, 2),
-            }
-            for cot in tat_ca_cot_tn:
-                tn_thang_trieu = (
-                    float(np.median(nhom_df[cot].dropna().to_numpy(dtype=float))) / he_so
-                )
-                dong[f"thang_1m2_{cot}"] = (
-                    round(dg_tv / tn_thang_trieu, 2) if tn_thang_trieu > 0 else 0.0
-                )
-                tn_nam_trieu = tn_thang_trieu * float(so_thang)
-                dong[f"so_nam_chuan_{cot}"] = (
-                    round((dg_tv * dt_chuan) / tn_nam_trieu, 2) if tn_nam_trieu > 0 else 0.0
-                )
-
-            n1 = float(dong.get("thang_1m2_Nhóm 1", 0.0))
-            n5 = float(dong.get("thang_1m2_Nhóm 5", 0.0))
-            dong["ty_so_nhom1_tren_nhom5"] = round(n1 / n5, 2) if n5 > 0 else 0.0
-            ket_qua_dong.append(dong)
-
-        return (
-            pd.DataFrame(ket_qua_dong)
-            .sort_values("thang_1m2_Bình quân chung", ascending=False)
-            .reset_index(drop=True)
-        )
-
-    def tong_hop_cac_muc_dien_tich(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Tinh so nam thu nhap cho 4 muc dien tich tham chieu (25, 36, 50, 80 m2).
+    def tong_hop_kich_ban_dien_tich(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Tinh so nam thu nhap A*median(P/A)/(12Y) theo loai hinh cho cac kich ban dien tich.
 
         Tham so:
-            df: bang du lieu da hop nhat co Don_Gia_Trieu_M2 va Thu_Nhap_Nam_Trieu.
+            df: bang du lieu da lam sach va hop nhat thu nhap.
 
         Tra ve:
-            Bang tong hop theo tung nhom (Toan TP.HCM, 3 loai hinh, Noi/Ngoai thanh)
-            kem cac cot so nam ung voi tung muc dien tich trong cau_hinh.yaml.
+            Bang theo loai hinh: so_tin, don_gia_trung_vi_trieu_m2 va cot nam_<A>m2.
 
         Ngoai le:
             ThieuCotError: khi thieu cot bat buoc.
@@ -329,179 +303,165 @@ class BoPhanTich:
         """
         du_lieu = self.chuan_bi_du_lieu(df)
         pt_cfg = self._cau_hinh["phan_tich"]
-        cac_muc = [int(m) for m in pt_cfg.get("cac_muc_dien_tich_minh_hoa", [25, 36, 50, 80])]
-        tn_nam = float(np.median(du_lieu["Thu_Nhap_Nam_Trieu"].to_numpy(dtype=float)))
-
-        cac_nhom_tinh: list[tuple[str, pd.DataFrame]] = [("Toàn TP.HCM", du_lieu)]
-        for lh in self._cau_hinh["lam_sach"]["loai_hinh_phan_tich"]:
-            sub = du_lieu[du_lieu["Property Type"] == lh]
-            if not sub.empty:
-                cac_nhom_tinh.append((lh, sub))
-        for kv in ("Nội thành", "Ngoại thành"):
-            sub = du_lieu[du_lieu["Khu_Vuc"] == kv]
-            if not sub.empty:
-                cac_nhom_tinh.append((kv, sub))
-
-        dong_kq: list[dict[str, object]] = []
-        for ten_nhom, sub_df in cac_nhom_tinh:
-            dg_tv = float(np.median(sub_df["Don_Gia_Trieu_M2"].to_numpy(dtype=float)))
-            thang_tv = float(np.median(sub_df["Thang_Thu_Nhap_1M2"].to_numpy(dtype=float)))
+        so_thang = int(pt_cfg["so_thang_mot_nam"])
+        cac_dong: list[dict[str, object]] = []
+        for loai_hinh, nhom in du_lieu.groupby("Property Type", sort=True):
+            don_gia = float(nhom["Don_Gia_Trieu_M2"].median())
+            thu_nhap_nam = float(nhom["Thu_Nhap_Thang_Trieu"].median()) * so_thang
             dong: dict[str, object] = {
-                "nhom": ten_nhom,
-                "so_tin": int(len(sub_df)),
-                "don_gia_trung_vi_trieu_m2": round(dg_tv, 2),
-                "thang_thu_nhap_1m2": round(thang_tv, 2),
+                "Property Type": loai_hinh,
+                "so_tin": int(len(nhom)),
+                "don_gia_trung_vi_trieu_m2": don_gia,
             }
-            for m2 in cac_muc:
-                dong[f"so_nam_{m2}m2"] = round((dg_tv * float(m2)) / tn_nam, 2)
-            dong_kq.append(dong)
-
-        return pd.DataFrame(dong_kq)
+            for dien_tich in pt_cfg["cac_kich_ban_dien_tich_m2"]:
+                dong[f"nam_{int(dien_tich)}m2"] = float(dien_tich) * don_gia / thu_nhap_nam
+            cac_dong.append(dong)
+        return pd.DataFrame(cac_dong)
 
     def tra_loi_cau_hoi(self, df: pd.DataFrame) -> dict[str, object]:
-        """Rut ra cac con so chinh (theo m2, dien tich chuan va tong gia) tra loi cau hoi.
+        """Rut ra cac con so tra loi cau hoi: theo loai hinh, khu vuc trong cung loai hinh,
+        quan/huyen (cung loai hinh) va 5 nhom thu nhap.
 
         Tham so:
             df: bang du lieu sach da hop nhat thu nhap.
 
         Tra ve:
-            Tu dien cac chi so chinh (so va chuoi) de ghi vao ket_qua/tom_tat.json.
+            Tu dien so/chuoi (lam tron 2 chu so de hien thi) cho ket_qua/tom_tat.json.
 
         Ngoai le:
             ThieuCotError: khi bang thieu cot bat buoc.
-            DuLieuRongError: khi bang rong hoac cot gia/so nam toan NaN.
+            DuLieuRongError: khi bang rong hoac cot gia/thu nhap toan NaN.
+            GiaTriKhongHopLeError: khi thu nhap hoac dien tich khong hop le.
         """
         du_lieu = self.chuan_bi_du_lieu(df)
-        don_gia_mang = du_lieu["Don_Gia_Trieu_M2"].to_numpy(dtype=float)
-        thang_1m2_mang = du_lieu["Thang_Thu_Nhap_1M2"].to_numpy(dtype=float)
-        so_nam_chuan_mang = du_lieu["So_Nam_Dien_Tich_Chuan"].to_numpy(dtype=float)
-        tn_nam = float(np.median(du_lieu["Thu_Nhap_Nam_Trieu"].to_numpy(dtype=float)))
-        tn_thang = float(np.median(du_lieu["Thu_Nhap_Thang_Trieu"].to_numpy(dtype=float)))
-        dg_tv = float(np.median(don_gia_mang))
-        dt_chuan = float(self._cau_hinh["phan_tich"].get("dien_tich_chuan_m2", 60.0))
+        pt_cfg = self._cau_hinh["phan_tich"]
+        pv_cfg = self._cau_hinh["pham_vi_dia_ly"]
+        ma_loai: dict[str, str] = pt_cfg["ma_loai_hinh"]
+        ma_khu_vuc = {pv_cfg["khu_vuc_noi_thanh"]: "noi_thanh",
+                      pv_cfg["khu_vuc_ngoai_thanh"]: "ngoai_thanh"}
 
         ket_qua: dict[str, object] = {
             "so_tin_phan_tich": int(len(du_lieu)),
-            "dien_tich_chuan_m2": dt_chuan,
-            "thu_nhap_binh_quan_thang_trieu": round(tn_thang, 2),
-            "thu_nhap_binh_quan_nam_trieu": round(tn_nam, 2),
-            "don_gia_trung_vi_toan_tp_trieu_m2": round(dg_tv, 2),
-            "thang_thu_nhap_1m2_toan_tp": round(float(np.median(thang_1m2_mang)), 2),
-            "so_m2_moi_nam_toan_tp": round(tn_nam / dg_tv, 2) if dg_tv > 0 else 0.0,
-            "so_nam_dien_tich_chuan_toan_tp": round(float(np.median(so_nam_chuan_mang)), 2),
-            "so_nam_dien_tich_chuan_p25": round(float(np.percentile(so_nam_chuan_mang, 25)), 2),
-            "so_nam_dien_tich_chuan_p75": round(float(np.percentile(so_nam_chuan_mang, 75)), 2),
+            "thu_nhap_binh_quan_thang_trieu": round(
+                float(du_lieu["Thu_Nhap_Thang_Trieu"].median()), 4
+            ),
+            "dien_tich_chuan_m2": float(pt_cfg["dien_tich_chuan_m2"]),
         }
+        if "Nam_Thu_Nhap" in du_lieu.columns:
+            ket_qua["nam_thu_nhap_tham_chieu"] = int(du_lieu["Nam_Thu_Nhap"].iloc[0])
 
-        # 1. Theo loai hinh nha o
-        bang_loai = self.tong_hop(du_lieu, ["Property Type"])
-        anh_xa_loai = {
-            "Căn hộ chung cư": "can_ho_chung_cu",
-            "Nhà riêng": "nha_rieng",
-            "Đất": "dat",
-        }
-        for _, dong in bang_loai.iterrows():
-            ten_loai = str(dong["Property Type"])
-            if ten_loai in anh_xa_loai:
-                hau_to = anh_xa_loai[ten_loai]
-                ket_qua[f"thang_1m2_{hau_to}"] = float(dong["thang_thu_nhap_1m2"])
-                ket_qua[f"so_nam_chuan_{hau_to}"] = float(dong["so_nam_dien_tich_chuan"])
-
-        # 2. Theo khu vuc Noi thanh / Ngoai thanh
-        bang_kv = self.tong_hop(du_lieu, ["Khu_Vuc"])
-        kv_thang = {
-            str(r["Khu_Vuc"]): float(r["thang_thu_nhap_1m2"]) for _, r in bang_kv.iterrows()
-        }
-        kv_chuan = {
-            str(r["Khu_Vuc"]): float(r["so_nam_dien_tich_chuan"]) for _, r in bang_kv.iterrows()
-        }
-        if "Nội thành" in kv_thang:
-            ket_qua["thang_1m2_noi_thanh"] = kv_thang["Nội thành"]
-            ket_qua["so_nam_chuan_noi_thanh"] = kv_chuan["Nội thành"]
-        if "Ngoại thành" in kv_thang:
-            ket_qua["thang_1m2_ngoai_thanh"] = kv_thang["Ngoại thành"]
-            ket_qua["so_nam_chuan_ngoai_thanh"] = kv_chuan["Ngoại thành"]
-        if (
-            "Nội thành" in kv_thang
-            and "Ngoại thành" in kv_thang
-            and kv_thang["Ngoại thành"] > 0
-        ):
-            ket_qua["ty_so_noi_thanh_tren_ngoai_thanh"] = round(
-                kv_thang["Nội thành"] / kv_thang["Ngoại thành"], 2
+        # 1. Theo loai hinh (khong gop dat voi nha o).
+        for _, dong in self.tong_hop(du_lieu, ["Property Type"]).iterrows():
+            ma = ma_loai.get(str(dong["Property Type"]))
+            if ma is None:
+                continue
+            ket_qua[f"so_tin_{ma}"] = int(dong["so_tin"])
+            ket_qua[f"gia_trung_vi_{ma}_trieu"] = round(float(dong["gia_trung_vi_trieu"]), 2)
+            ket_qua[f"pir_tong_gia_{ma}_nam"] = round(float(dong["pir_tong_gia_nam"]), 2)
+            ket_qua[f"thang_thu_nhap_1m2_{ma}"] = round(float(dong["thang_thu_nhap_1m2"]), 2)
+            ket_qua[f"pir_dien_tich_chuan_{ma}_nam"] = round(
+                float(dong["pir_dien_tich_chuan_nam"]), 2
             )
 
-        # 3. Theo Quan/Huyen (xep hang theo don gia m2 va dien tich chuan)
-        bang_qh = self.tong_hop(du_lieu, ["Quan_Huyen"])
-        nguong_mau = int(self._cau_hinh["phan_tich"]["so_mau_toi_thieu_quan_huyen"])
-        bang_qh_du_mau = bang_qh[bang_qh["so_tin"] >= nguong_mau]
-        bang_xep_hang = bang_qh_du_mau if not bang_qh_du_mau.empty else bang_qh
-        if not bang_xep_hang.empty:
-            cao_nhat = bang_xep_hang.iloc[0]
-            thap_nhat = bang_xep_hang.iloc[-1]
-            ket_qua["quan_huyen_cao_nhat"] = str(cao_nhat["Quan_Huyen"])
-            ket_qua["thang_1m2_quan_huyen_cao_nhat"] = float(cao_nhat["thang_thu_nhap_1m2"])
-            ket_qua["so_nam_chuan_quan_huyen_cao_nhat"] = float(
-                cao_nhat["so_nam_dien_tich_chuan"]
-            )
-            ket_qua["quan_huyen_thap_nhat"] = str(thap_nhat["Quan_Huyen"])
-            ket_qua["thang_1m2_quan_huyen_thap_nhat"] = float(thap_nhat["thang_thu_nhap_1m2"])
-            ket_qua["so_nam_chuan_quan_huyen_thap_nhat"] = float(
-                thap_nhat["so_nam_dien_tich_chuan"]
-            )
-            if float(thap_nhat["thang_thu_nhap_1m2"]) > 0:
-                ket_qua["ty_so_quan_cao_tren_thap"] = round(
-                    float(cao_nhat["thang_thu_nhap_1m2"])
-                    / float(thap_nhat["thang_thu_nhap_1m2"]),
+        # 2. Noi thanh / ngoai thanh trong cung loai hinh.
+        bang_kv = self.tong_hop(du_lieu, ["Property Type", "Khu_Vuc"])
+        for loai_hinh, nhom in bang_kv.groupby("Property Type", sort=True):
+            ma = ma_loai.get(str(loai_hinh))
+            if ma is None:
+                continue
+            du = nhom[nhom["du_mau"]].set_index("Khu_Vuc")
+            for khu_vuc, hau_to in ma_khu_vuc.items():
+                if khu_vuc in du.index:
+                    ket_qua[f"pir_tong_gia_{ma}_{hau_to}_nam"] = round(
+                        float(du.loc[khu_vuc, "pir_tong_gia_nam"]), 2
+                    )
+            if set(ma_khu_vuc) <= set(du.index):
+                noi, ngoai = list(ma_khu_vuc)
+                ket_qua[f"ty_so_don_gia_noi_tren_ngoai_thanh_{ma}"] = round(
+                    float(du.loc[noi, "don_gia_trung_vi_trieu_m2"])
+                    / float(du.loc[ngoai, "don_gia_trung_vi_trieu_m2"]),
                     2,
                 )
 
-        # 4. Theo 5 nhom thu nhap
-        cot_nhom = list(self._cau_hinh["phan_tich"]["cac_nhom_thu_nhap"])
-        if all(c in du_lieu.columns for c in cot_nhom):
-            bang_5n = self.tong_hop_5_nhom_thu_nhap(du_lieu)
-            dong_ch = bang_5n[bang_5n["Property Type"] == "Căn hộ chung cư"]
-            muc_chinh = dong_ch.iloc[0] if not dong_ch.empty else bang_5n.iloc[0]
-            ket_qua["thang_1m2_nhom_1_can_ho"] = float(muc_chinh["thang_1m2_Nhóm 1"])
-            ket_qua["thang_1m2_nhom_5_can_ho"] = float(muc_chinh["thang_1m2_Nhóm 5"])
-            ket_qua["so_nam_chuan_nhom_1_can_ho"] = float(muc_chinh["so_nam_chuan_Nhóm 1"])
-            ket_qua["so_nam_chuan_nhom_5_can_ho"] = float(muc_chinh["so_nam_chuan_Nhóm 5"])
-            ket_qua["ty_so_nhom_1_tren_nhom_5"] = float(muc_chinh["ty_so_nhom1_tren_nhom5"])
+        # 3. Xep hang quan/huyen theo don gia trong mot loai hinh, chi nhom du mau.
+        loai_xh = pt_cfg["loai_hinh_xep_hang_quan_huyen"]
+        ma_xh = ma_loai[loai_xh]
+        con = du_lieu[du_lieu["Property Type"] == loai_xh]
+        if not con.empty:
+            bang_qh = self.tong_hop(con, ["Quan_Huyen"])
+            bang_qh = bang_qh[bang_qh["du_mau"]].sort_values(
+                "don_gia_trung_vi_trieu_m2", ascending=False
+            )
+            ket_qua[f"so_quan_huyen_du_mau_{ma_xh}"] = int(len(bang_qh))
+            if len(bang_qh) >= 2:
+                cao, thap = bang_qh.iloc[0], bang_qh.iloc[-1]
+                ket_qua[f"quan_huyen_don_gia_cao_nhat_{ma_xh}"] = str(cao["Quan_Huyen"])
+                ket_qua[f"don_gia_cao_nhat_{ma_xh}_trieu_m2"] = round(
+                    float(cao["don_gia_trung_vi_trieu_m2"]), 2
+                )
+                ket_qua[f"quan_huyen_don_gia_thap_nhat_{ma_xh}"] = str(thap["Quan_Huyen"])
+                ket_qua[f"don_gia_thap_nhat_{ma_xh}_trieu_m2"] = round(
+                    float(thap["don_gia_trung_vi_trieu_m2"]), 2
+                )
+                ket_qua[f"ty_so_don_gia_quan_cao_tren_thap_{ma_xh}"] = round(
+                    float(cao["don_gia_trung_vi_trieu_m2"])
+                    / float(thap["don_gia_trung_vi_trieu_m2"]),
+                    2,
+                )
+
+        # 4. Nam nhom thu nhap.
+        cac_nhom = list(pt_cfg["cac_nhom_thu_nhap"])
+        if all(c in du_lieu.columns for c in cac_nhom):
+            bang_tn = self.tong_hop_nhom_thu_nhap(du_lieu)
+            for loai_hinh in pt_cfg["loai_hinh_nha_o"]:
+                ma = ma_loai[loai_hinh]
+                con_tn = bang_tn[bang_tn["Property Type"] == loai_hinh].set_index(
+                    "nhom_thu_nhap"
+                )
+                for chi_so, nhom_tn in enumerate((cac_nhom[0], cac_nhom[-1])):
+                    if nhom_tn in con_tn.index:
+                        hau_to = "thap_nhat" if chi_so == 0 else "cao_nhat"
+                        ket_qua[f"pir_tong_gia_{ma}_nhom_{hau_to}_nam"] = round(
+                            float(con_tn.loc[nhom_tn, "pir_tong_gia_nam"]), 2
+                        )
+            y_thap = float(du_lieu[cac_nhom[0]].median())
+            y_cao = float(du_lieu[cac_nhom[-1]].median())
+            ket_qua["ty_so_thu_nhap_nhom_cao_nhat_tren_thap_nhat"] = round(y_cao / y_thap, 2)
 
         self._ket_qua_gan_nhat = ket_qua
-        logger.info("Hoan tat phan tich cau hoi: %s", ket_qua)
+        logger.info("Hoan tat phan tich cau hoi: %d chi so", len(ket_qua))
         return ket_qua
 
 
 def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
-    """Ham cong khai tong hop so lieu theo cac cot duoc chi dinh.
+    """Tong hop so lieu theo cac cot duoc chi dinh.
 
     Tham so:
-        df: bang du lieu da lam sach va hop nhat.
-        theo: danh sach ten cot dung de gom nhom.
+        df: bang du lieu da lam sach va hop nhat thu nhap.
+        theo: danh sach ten cot dung de nhom.
 
     Tra ve:
-        Bang moi, moi dong la mot nhom kem cac cot thong ke mo ta.
+        Bang moi, moi dong la mot nhom, kem cac cot thong ke mo ta va chi so nam thu nhap.
 
     Ngoai le:
         ThieuCotError: khi mot ten cot trong `theo` khong co trong df.
-        DuLieuRongError: khi df rong hoac cot gia/so nam toan NaN.
+        DuLieuRongError: khi df rong hoac cot gia/thu nhap toan NaN.
     """
-    bo_phan_tich = BoPhanTich()
-    return bo_phan_tich.tong_hop(df, theo)
+    return BoPhanTich().tong_hop(df, theo)
 
 
 def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
-    """Ham cong khai tinh cac chi so chinh tra loi cau hoi phan tich.
+    """Tinh cac con so chinh tra loi cau hoi phan tich.
 
     Tham so:
-        df: bang du lieu da lam sach va hop nhat.
+        df: bang du lieu da lam sach va hop nhat thu nhap.
 
     Tra ve:
-        Tu dien cac so lieu chinh (con so va chuoi) cho tom_tat.json va bao cao.
+        Tu dien cac con so va chuoi cho ket_qua/tom_tat.json.
 
     Ngoai le:
         ThieuCotError: khi bang thieu cot bat buoc.
         DuLieuRongError: khi bang rong hoac cot bat buoc toan NaN.
+        GiaTriKhongHopLeError: khi thu nhap hoac dien tich khong hop le.
     """
-    bo_phan_tich = BoPhanTich()
-    return bo_phan_tich.tra_loi_cau_hoi(df)
+    return BoPhanTich().tra_loi_cau_hoi(df)

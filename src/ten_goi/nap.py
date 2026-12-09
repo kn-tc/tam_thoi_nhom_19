@@ -22,12 +22,21 @@ class NapCsv(BoNapDuLieu):
         Tham so:
             duong_dan: Duong dan toi tep CSV can doc.
             ma_hoa: Chuan ma hoa ky tu (mac dinh 'utf-8-sig' chong loi BOM).
+
+        Tra ve:
+            None.
+
+        Ngoai le:
+            LoiNapDuLieuError: Khi tep khong ton tai.
         """
         super().__init__(duong_dan)
         self.ma_hoa = ma_hoa
 
     def nap(self) -> pd.DataFrame:
         """Doc du lieu tu tep CSV thanh DataFrame.
+
+        Tham so:
+            Khong co.
 
         Tra ve:
             Bang du lieu pandas DataFrame doc tu tep CSV.
@@ -56,6 +65,9 @@ class NapJsonStat(BoNapDuLieu):
 
     def nap(self) -> pd.DataFrame:
         """Giai ma cau truc mang da chieu JSON-stat thanh bang phang.
+
+        Tham so:
+            Khong co.
 
         Tra ve:
             Bang du lieu gom cac chieu phan loai va cot 'gia_tri'.
@@ -146,6 +158,9 @@ class NapExcel(BoNapDuLieu):
             dong_nhom: Chi so dong chua phan nhom thu nhap (mac dinh 3).
             dong_bat_dau: Chi so dong bat dau du lieu dia phuong (mac dinh 4).
 
+        Tra ve:
+            None.
+
         Ngoai le:
             LoiNapDuLieuError: Khi chi so dong cau hinh khong hop le.
         """
@@ -161,6 +176,9 @@ class NapExcel(BoNapDuLieu):
 
     def nap(self) -> pd.DataFrame:
         """Doc bang Excel tieu de kep va chuyen ve dang chuan 4 cot.
+
+        Tham so:
+            Khong co.
 
         Tra ve:
             Bang du lieu gom ['Địa phương', 'Năm', 'Nhóm thu nhập', 'gia_tri'].
