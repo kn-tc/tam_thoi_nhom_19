@@ -1,105 +1,176 @@
 from pathlib import Path
+
 import pandas as pd
 import pytest
 
 from ten_goi.cau_hinh import CauHinh
 from ten_goi.lam_sach import (
+    BoAnhXaDiaBan,
     BoHopNhatDuLieu,
     BoLamSachBatDongSan,
     lam_sach,
     thong_ke_lam_sach,
 )
-from ten_goi.lop_co_so import DuLieuRongError, ThieuCotError
+from ten_goi.lop_co_so import DuLieuRongError, LoiDuLieuError, LoiHopNhatError, ThieuCotError
 from ten_goi.nap import nap_du_lieu
 
 TEP_MAU_BDS = Path(__file__).resolve().parent / "du_lieu_mau" / "mau_bds.csv"
 
+# Dap so tinh tay tren mau_bds.csv (18 dong, xem chu thich tung dong trong test):
+# - gia_tri_thieu = 1 o (ID 1002 thieu Price).
+# - kieu_sai = 2 dong (ID 1003 Price < 0; ID 1017 ngay 31/02 khong ton tai).
+# - ban_ghi_trung = 2 dong (ID 1001 lap; ID 1015 trung noi dung voi ID 1013).
+# - danh_muc_chuan_hoa = 17 (Province, 17 dong con lai) + 2 (Property Type thua dau cach
+#   o 2 dong ID 1001) + 1 (Location ID 1006 co hai dau cach) = 20 o.
+DAP_SO_THONG_KE = {"gia_tri_thieu": 1, "ban_ghi_trung": 2, "kieu_sai": 2,
+                   "danh_muc_chuan_hoa": 20}
 
-def test_lam_sach_tinh_bat_bien_va_tinh_tay() -> None:
-    """Kiem thu bat bien: doi chieu thong_ke_lam_sach voi so lieu tinh tay tren tep mau."""
-    df_truoc = nap_du_lieu(TEP_MAU_BDS)
-    ban_sao_goc = df_truoc.copy(deep=True)
 
-    df_sau_1 = lam_sach(df_truoc)
-    df_sau_2 = lam_sach(df_truoc)
+def tao_gso_mau() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Tao hai bang GSO nho dang da nap (JSON nguon thu, Excel nhom thu nhap)."""
+    nguon = pd.DataFrame({
+        "Địa phương": ["TP. Hồ Chí Minh"] * 3,
+        "Năm": ["2021", "2024", "2025"],
+        "Nguồn thu": ["Tổng số"] * 3,
+        "gia_tri": [6007.58, 7105.85, 7898.91],
+    })
+    nhom = []
+    for nam, gia_tri in (("2121", [6007.58, 2816.24, 11763.06]),
+                         ("2024", [7105.85, 2948.99, 14509.94]),
+                         ("Sơ bộ 2025", [7898.91, 4800.57, 12783.97])):
+        for ten, gt in zip(["Bình quân chung", "Nhóm 1", "Nhóm 5"], gia_tri, strict=True):
+            nhom.append({"Địa phương": "TP. Hồ Chí Minh", "Năm": nam,
+                         "Nhóm thu nhập": ten, "gia_tri": gt})
+    return nguon, pd.DataFrame(nhom)
 
-    # 1. Khong sua df truyen vao va goi 2 lan cho ket qua giong het nhau
-    pd.testing.assert_frame_equal(df_truoc, ban_sao_goc)
-    pd.testing.assert_frame_equal(df_sau_1, df_sau_2)
 
-    # 2. Doi chieu so lieu tinh tay tren mau_bds.csv (7 dong):
-    # - gia_tri_thieu: 1 (dong ID 1002 thieu Price)
-    # - kieu_sai: 2 (dong ID 1003 Price=-500 <= 0, va dong ID 1004 Can ho 62000/95 > 350 tr/m2)
-    # - ban_ghi_trung: 1 (dong ID 1001 lap lai)
-    # - danh_muc_chuan_hoa: 6 (Province doi o 6 dong khong thieu) + 2 (Property Type du dau cach
-    #   o 2 dong ID 1001) = 8
-    # - Con lai 3 dong sach: ID 1001 (TP. Thu Duc, Noi thanh), ID 1005 (Quan 3, Noi thanh),
-    #   ID 1006 (Huyen Nha Be, Ngoai thanh)
-    tk = thong_ke_lam_sach(df_truoc, df_sau_1)
-    assert tk == {
-        "gia_tri_thieu": 1,
-        "ban_ghi_trung": 1,
-        "kieu_sai": 2,
-        "danh_muc_chuan_hoa": 8,
-    }
-    assert len(df_sau_1) == 3
-    assert df_sau_1.loc[0, "Quan_Huyen"] == "TP. Thủ Đức"
-    assert df_sau_1.loc[0, "Khu_Vuc"] == "Nội thành"
-    # Kiem tra khong nham 'Duong Ba Huyen Thanh Quan' thanh ten huyen
-    assert df_sau_1.loc[1, "Quan_Huyen"] == "Quận 3"
-    assert df_sau_1.loc[1, "Khu_Vuc"] == "Nội thành"
-    assert df_sau_1.loc[2, "Quan_Huyen"] == "Huyện Nhà Bè"
-    assert df_sau_1.loc[2, "Khu_Vuc"] == "Ngoại thành"
+def cau_hinh_2_nhom() -> CauHinh:
+    """Cau hinh mac dinh nhung chi dung Nhom 1 va Nhom 5 (khop bang GSO mau)."""
+    cfg = CauHinh.mac_dinh()
+    du_lieu = {k: cfg[k] for k in CauHinh.KHOA_BAT_BUOC}
+    du_lieu["phan_tich"] = {**du_lieu["phan_tich"], "cac_nhom_thu_nhap": ["Nhóm 1", "Nhóm 5"]}
+    return CauHinh(du_lieu)
+
+
+def test_lam_sach_khong_sua_dau_vao_va_on_dinh() -> None:
+    """lam_sach khong sua df dau vao va goi hai lan cho cung ket qua."""
+    df = nap_du_lieu(TEP_MAU_BDS)
+    ban_sao = df.copy(deep=True)
+    sau_1 = lam_sach(df)
+    sau_2 = lam_sach(df)
+    pd.testing.assert_frame_equal(df, ban_sao)
+    pd.testing.assert_frame_equal(sau_1, sau_2)
+
+
+def test_thong_ke_lam_sach_bat_bien_tinh_tay() -> None:
+    """Kiem thu bat bien: thong_ke_lam_sach khop dap so tinh tay tren tep mau."""
+    df = nap_du_lieu(TEP_MAU_BDS)
+    sau = lam_sach(df)
+    assert thong_ke_lam_sach(df, sau) == DAP_SO_THONG_KE
+    assert list(sau["Listing ID"]) == ["1001", "1005", "1006", "1011", "1013", "1016"]
+
+
+def test_lam_sach_pham_vi_dia_gioi_cu() -> None:
+    """Loai Binh Duong cu, Ba Ria - Vung Tau cu, tinh khac; cach ly dia chi mau thuan."""
+    df = nap_du_lieu(TEP_MAU_BDS)
+    bo = BoLamSachBatDongSan()
+    sau = bo.xu_ly(df)
+    loai = {b["buoc"]: b["so_dong_loai"] for b in bo.luong_loc}
+    assert loai["ngoai_dia_gioi_binh_duong_cu"] == 1
+    assert loai["ngoai_dia_gioi_ba_ria_vung_tau_cu"] == 1
+    assert loai["ngoai_dia_gioi_tinh_khac"] == 1
+    assert loai["cach_ly_dia_chi_khong_xac_dinh"] == 1
+    assert loai["cach_ly_dia_chi_mau_thuan"] == 1
+    assert set(sau["Pham_Vi"]) == {"TP.HCM cũ"}
+    assert list(sau["Quan_Huyen"]) == [
+        "TP. Thủ Đức", "Quận 3", "Huyện Nhà Bè", "TP. Thủ Đức", "Huyện Hóc Môn", "Quận 1"
+    ]
+    assert list(sau["Khu_Vuc"]) == ["Nội thành", "Nội thành", "Ngoại thành",
+                                    "Nội thành", "Ngoại thành", "Nội thành"]
+    assert sum(int(b["so_dong_loai"]) for b in bo.luong_loc) == len(df) - len(sau)
+
+
+def test_lam_sach_nguong_la_khoang_dong_va_bo_toa_do() -> None:
+    """Don gia dung bang nguong 350 tr/m2 duoc giu; cot toa do bi loai khoi dau ra."""
+    sau = lam_sach(nap_du_lieu(TEP_MAU_BDS))
+    dong_bien = sau[sau["Listing ID"] == "1016"]
+    assert float(dong_bien["Don_Gia_Trieu_M2"].iloc[0]) == pytest.approx(350.0)
+    assert "Latitude" not in sau.columns and "Longitude" not in sau.columns
 
 
 def test_lam_sach_bang_rong() -> None:
-    """Kiem thu ca bien 1: bang rong (0 dong) phai phat DuLieuRongError."""
+    """Ca bien: bang rong phai phat DuLieuRongError."""
     cfg = CauHinh.mac_dinh()
-    df_rong = pd.DataFrame(columns=cfg["lam_sach"]["cot_bat_buoc"])
     with pytest.raises(DuLieuRongError):
-        lam_sach(df_rong)
+        lam_sach(pd.DataFrame(columns=cfg["lam_sach"]["cot_bat_buoc"]))
 
 
 def test_lam_sach_thieu_cot_bat_buoc() -> None:
-    """Kiem thu ca bien 2: thieu cot bat buoc phai phat ThieuCotError."""
-    df_thieu_cot = pd.DataFrame({"Price": [4000.0], "Area": [70.0]})
+    """Ca bien: thieu cot bat buoc phai phat ThieuCotError."""
     with pytest.raises(ThieuCotError):
-        lam_sach(df_thieu_cot)
+        lam_sach(pd.DataFrame({"Price": [4000.0], "Area": [70.0]}))
 
 
 def test_lam_sach_cot_toan_gia_tri_thieu() -> None:
-    """Kiem thu ca bien 3: cot Price toan NaN phai phat DuLieuRongError."""
-    df_toan_nan = nap_du_lieu(TEP_MAU_BDS)
-    df_toan_nan["Price"] = None
+    """Ca bien: cot Price toan NaN phai phat DuLieuRongError."""
+    df = nap_du_lieu(TEP_MAU_BDS)
+    df["Price"] = None
     with pytest.raises(DuLieuRongError):
-        lam_sach(df_toan_nan)
-
-
-def test_thong_ke_lam_sach_du_bon_khoa_va_dunder() -> None:
-    """Kiem thu ham thong_ke_lam_sach va phuong thuc __len__ cua BoLamSachBatDongSan."""
-    df_truoc = nap_du_lieu(TEP_MAU_BDS)
-    bo_ls = BoLamSachBatDongSan()
-    df_sau = bo_ls.xu_ly(df_truoc)
-    tk = thong_ke_lam_sach(df_truoc, df_sau)
-
-    assert set(tk.keys()) == {
-        "gia_tri_thieu",
-        "ban_ghi_trung",
-        "kieu_sai",
-        "danh_muc_chuan_hoa",
-    }
-    assert all(isinstance(v, int) and v >= 0 for v in tk.values())
-    assert len(bo_ls) == len(df_sau) == 3
+        lam_sach(df)
 
 
 def test_thong_ke_lam_sach_thieu_cot() -> None:
-    """Kiem thu ca bien: thong_ke_lam_sach tren bang thieu cot phai phat ThieuCotError."""
+    """Ca bien: thong_ke_lam_sach tren bang thieu cot phai phat ThieuCotError."""
     df_loi = pd.DataFrame({"Price": [1000.0]})
     with pytest.raises(ThieuCotError):
         thong_ke_lam_sach(df_loi, df_loi)
 
 
-def test_hop_nhat_sua_loi_nam_gso() -> None:
-    """Kiem thu chuan hoa nam '2121' -> 2021 va 'So bo 2025' -> 2025."""
-    assert BoHopNhatDuLieu.chuan_hoa_nam("2121") == 2021
+def test_thong_ke_lam_sach_sau_khong_khop() -> None:
+    """Ca bien: bang `sau` khong phai ket qua lam sach cua `truoc` thi bao loi."""
+    df = nap_du_lieu(TEP_MAU_BDS)
+    with pytest.raises(LoiDuLieuError):
+        thong_ke_lam_sach(df, df)
+
+
+def test_anh_xa_dia_ban_ten_duong_va_dia_chi_moi() -> None:
+    """Khong nham ten duong thanh huyen; dia chi moi tra dung dia ban lich su."""
+    bo = BoAnhXaDiaBan(CauHinh.mac_dinh())
+    assert len(bo) == 168
+    assert bo.phan_loai("Đường Bà Huyện Thanh Quan, Phường 9, Quận 3, TP. Hồ Chí Minh") == (
+        "TP.HCM cũ", "Quận 3", "Nội thành")
+    assert bo.phan_loai("Phường Bình Trưng, TP. Hồ Chí Minh(Mới)") == (
+        "TP.HCM cũ", "TP. Thủ Đức", "Nội thành")
+    assert bo.phan_loai("Phường Vũng Tàu, TP. Hồ Chí Minh(Mới)")[0] == "Bà Rịa - Vũng Tàu cũ"
+    assert bo.phan_loai("Phường Tân Hòa, TP. Hồ Chí Minh") == (
+        "TP.HCM cũ", "Quận Tân Bình", "Nội thành")
+
+
+def test_hop_nhat_khong_nhan_dong_va_dung_nam_tham_chieu() -> None:
+    """Ghep many_to_one: so dong giu nguyen, lay thu nhap nam tham chieu (2024)."""
+    bds = lam_sach(nap_du_lieu(TEP_MAU_BDS))
+    nguon, nhom = tao_gso_mau()
+    gop, gso = BoHopNhatDuLieu(cau_hinh_2_nhom()).hop_nhat_tat_ca(bds, nguon, nhom)
+    assert len(gop) == len(bds)
+    assert set(gop["Nam_Thu_Nhap"]) == {2024}
+    assert set(gop["Bình quân chung"]) == {7105.85}
+    assert set(gso["Năm"]) == {2021, 2024, 2025}
+    assert set(gso["Khop_Nguon"]) == {"both"}
+    assert gso.loc[gso["Năm"] == 2025, "Trang_Thai"].iloc[0] == "Sơ bộ"
+
+
+def test_hop_nhat_thieu_nam_tham_chieu() -> None:
+    """Ca bien: khong co thu nhap nam tham chieu thi bao LoiHopNhatError (BLOCKED)."""
+    bds = lam_sach(nap_du_lieu(TEP_MAU_BDS))
+    nguon, nhom = tao_gso_mau()
+    nguon = nguon[nguon["Năm"] != "2024"]
+    nhom = nhom[nhom["Năm"] != "2024"]
+    with pytest.raises(LoiHopNhatError):
+        BoHopNhatDuLieu(cau_hinh_2_nhom()).hop_nhat_tat_ca(bds, nguon, nhom)
+
+
+def test_chuan_hoa_nam_gso() -> None:
+    """Sua 2121 -> 2021 chi khi co bang sua loi; 'So bo 2025' -> 2025."""
+    assert BoHopNhatDuLieu.chuan_hoa_nam("2121", {2121: 2021}) == 2021
+    assert BoHopNhatDuLieu.chuan_hoa_nam("2121") == 2121
     assert BoHopNhatDuLieu.chuan_hoa_nam("Sơ bộ 2025") == 2025

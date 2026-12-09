@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from ten_goi.lop_co_so import LoiNapDuLieuError
-from ten_goi.nap import NapCsv, NapJsonStat, nap_du_lieu
+from ten_goi.nap import NapCsv, nap_du_lieu
 
 
 def test_nap_du_lieu_csv_hop_le(tmp_path: Path) -> None:
@@ -66,6 +66,8 @@ def test_nap_du_lieu_dinh_dang_la(tmp_path: Path) -> None:
 
     with pytest.raises(LoiNapDuLieuError):
         nap_du_lieu(tep_txt)
+
+
 def test_nap_du_lieu_excel_hop_le(tmp_path: Path) -> None:
     """Kiem thu nap tep Excel GSO gop o tieu de 2 tang (truong hop thuong)."""
     du_lieu = [
@@ -82,6 +84,8 @@ def test_nap_du_lieu_excel_hop_le(tmp_path: Path) -> None:
     assert df.shape == (2, 4)
     assert list(df.columns) == ["Địa phương", "Năm", "Nhóm thu nhập", "gia_tri"]
     assert df.loc[1, "gia_tri"] == 4800.57
+
+
 def test_nap_du_lieu_csv_co_bom(tmp_path: Path) -> None:
     """Kiem tra NapCsv doc tep UTF-8 with BOM khong bi dinh ky tu \\ufeff o cot dau."""
     tep_csv = tmp_path / "mau_bom.csv"
