@@ -23,6 +23,14 @@ class LoiCauHinhError(LoiDuLieuError):
     """Phat ra khi tep cau hinh khong ton tai, sai cu phap hoac thieu khoa bat buoc."""
 
 
+class GiaTriKhongHopLeError(LoiDuLieuError):
+    """Phat ra khi gia tri dung lam mau so (thu nhap, dien tich) bang 0, am hoac vo han."""
+
+
+class LoiHopNhatError(LoiDuLieuError):
+    """Phat ra khi phep hop nhat sai grain, nhan dong hoac khong tim thay khoa can thiet."""
+
+
 class BoNapDuLieu(ABC):
     """Lop truu tuong quy dinh giao dien chung cho cac bo nap du lieu.
 

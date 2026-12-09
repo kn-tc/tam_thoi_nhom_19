@@ -9,18 +9,29 @@ du_an:
     "25280106": "Dinh Duong Huy"
     "25280033": "Tran Huynh Nhu"
   cau_hoi: >-
-    Voi muc thu nhap binh quan tai TP.HCM, mot nguoi can bao nhieu nam thu nhap
-    tuong duong de mua nha, va con so nay khac nhau nhu the nao giua cac khu vuc
-    (Noi thanh - Ngoai thanh), loai hinh nha o va 5 nhom thu nhap?
+    Gia chao ban nha o thang 9/2025 trong pham vi TP.HCM truoc sap nhap tuong duong
+    bao nhieu nam thu nhap binh quan dau nguoi, va chi so nay khac nhau the nao theo
+    khu vuc, loai hinh nha o va nhom thu nhap?
   seed: 4117
+
+nguon_du_lieu:
+  - ten: "Tin dang ban bat dong san TP.HCM thu thap thang 9/2025"
+    loai: "csv"
+    khoa_duong_dan: "raw_bds"
+  - ten: "Thu nhap binh quan dau nguoi theo nguon thu - GSO bang V14.28"
+    loai: "json"
+    khoa_duong_dan: "raw_nguon_thu"
+  - ten: "Thu nhap binh quan dau nguoi theo 5 nhom thu nhap - GSO bang V14.30"
+    loai: "xlsx"
+    khoa_duong_dan: "raw_nhom_thu_nhap"
 
 duong_dan:
   raw_bds: "data/raw/data_public.csv"
   raw_nguon_thu: "data/raw/V14.28.json"
   raw_nhom_thu_nhap: "data/raw/V14.30.xlsx"
-  external_khu_vuc: "data/external/bang_anh_xa_khu_vuc.csv"
   interim_bds_sach: "data/interim/bds_sach.csv"
-  interim_gso_hop_nhat: "data/interim/gso_thu_nhap_2010_2025.csv"
+  interim_thong_tin_lam_sach: "data/interim/thong_tin_lam_sach.json"
+  interim_gso_hop_nhat: "data/interim/gso_thu_nhap_theo_nam.csv"
   processed_du_lieu_sach: "data/processed/du_lieu_phan_tich.csv"
   processed_thu_nhap_nam: "data/processed/thu_nhap_theo_nam.csv"
   ket_qua_hinh: "ket_qua/hinh"
@@ -44,6 +55,17 @@ lam_sach:
     - "Property Type"
     - "Province"
     - "Last Updated Date"
+  # Toa do vi tri tung bat dong san: khong can cho phan tich, loai khoi moi dau ra.
+  cot_loai_bo_dau_ra:
+    - "Latitude"
+    - "Longitude"
+  # Khoa khu trung noi dung (sau khi da khu trung theo Listing ID).
+  cot_khoa_trung_noi_dung:
+    - "Price"
+    - "Area"
+    - "Location"
+    - "Property Type"
+    - "Last Updated Date"
   dinh_dang_ngay: "%d/%m/%Y %H:%M"
   loai_hinh_phan_tich:
     - "Căn hộ chung cư"
@@ -59,6 +81,49 @@ lam_sach:
     "căn hộ chung cư": "Căn hộ chung cư"
     "nhà riêng": "Nhà riêng"
     "đất": "Đất"
+  # Nguong nghiep vu theo loai hinh: bien la khoang dong [min, max].
+  nguong_outlier:
+    "Căn hộ chung cư":
+      gia_min: 500.0
+      gia_max: 100000.0
+      dien_tich_min: 20.0
+      dien_tich_max: 400.0
+      don_gia_min: 10.0
+      don_gia_max: 350.0
+    "Nhà riêng":
+      gia_min: 500.0
+      gia_max: 200000.0
+      dien_tich_min: 15.0
+      dien_tich_max: 1000.0
+      don_gia_min: 10.0
+      don_gia_max: 800.0
+    "Đất":
+      gia_min: 300.0
+      gia_max: 500000.0
+      dien_tich_min: 20.0
+      dien_tich_max: 10000.0
+      don_gia_min: 1.0
+      don_gia_max: 800.0
+  # Nam 2121 trong V14.30.xlsx nam giua 2020 va 2022; gia tri Binh quan chung 6007,58
+  # trung khop voi nam 2021 cua V14.28.json -> sua 2121 thanh 2021.
+  sua_loi_nam_gso:
+    2121: 2021
+
+# Pham vi dia ly: chi dia gioi TP.HCM truoc sap nhap 01/07/2025 (22 dia ban lich su).
+# Ban do don vi cap xa moi -> dia ban cu theo Nghi quyet 1685/NQ-UBTVQH15 ngay 16/6/2025
+# ve sap xep don vi hanh chinh cap xa cua TP. Ho Chi Minh (168 don vi).
+pham_vi_dia_ly:
+  ten_tinh_cu: "TP. Hồ Chí Minh"
+  ten_tinh_moi: "TP. Hồ Chí Minh(Mới)"
+  khu_vuc_noi_thanh: "Nội thành"
+  khu_vuc_ngoai_thanh: "Ngoại thành"
+  nhan_pham_vi:
+    trong_pham_vi: "TP.HCM cũ"
+    binh_duong_cu: "Bình Dương cũ"
+    ba_ria_vung_tau_cu: "Bà Rịa - Vũng Tàu cũ"
+    tinh_khac: "Tỉnh khác"
+    khong_xac_dinh: "Không xác định"
+    mau_thuan: "Mâu thuẫn"
   quan_noi_thanh:
     - "Quận 1"
     - "Quận 3"
@@ -83,34 +148,72 @@ lam_sach:
     - "Huyện Củ Chi"
     - "Huyện Hóc Môn"
     - "Huyện Nhà Bè"
-    - "Bình Dương (mở rộng)"
-    - "Bà Rịa - Vũng Tàu (mở rộng)"
-  nguong_outlier:
-    "Căn hộ chung cư":
-      gia_min: 500.0
-      gia_max: 100000.0
-      dien_tich_min: 20.0
-      dien_tich_max: 400.0
-      don_gia_min: 10.0
-      don_gia_max: 350.0
-    "Nhà riêng":
-      gia_min: 500.0
-      gia_max: 200000.0
-      dien_tich_min: 15.0
-      dien_tich_max: 1000.0
-      don_gia_min: 10.0
-      don_gia_max: 800.0
-    "Đất":
-      gia_min: 300.0
-      gia_max: 500000.0
-      dien_tich_min: 20.0
-      dien_tich_max: 10000.0
-      don_gia_min: 1.0
-      don_gia_max: 800.0
-  sua_loi_nam_gso:
-    2121: 2021
+  # Ten cu trong dia chi duoc gop ve dia ban lich su ngay truoc sap nhap.
+  bi_danh_quan_huyen:
+    "Quận 2": "TP. Thủ Đức"
+    "Quận 9": "TP. Thủ Đức"
+    "Quận Thủ Đức": "TP. Thủ Đức"
+    "Thành phố Thủ Đức": "TP. Thủ Đức"
+    "TP Thủ Đức": "TP. Thủ Đức"
+  don_vi_moi_tphcm_cu:
+    "Quận 1": ["Phường Sài Gòn", "Phường Tân Định", "Phường Bến Thành",
+               "Phường Cầu Ông Lãnh"]
+    "Quận 3": ["Phường Bàn Cờ", "Phường Xuân Hòa", "Phường Nhiêu Lộc"]
+    "Quận 4": ["Phường Xóm Chiếu", "Phường Khánh Hội", "Phường Vĩnh Hội"]
+    "Quận 5": ["Phường Chợ Quán", "Phường An Đông", "Phường Chợ Lớn"]
+    "Quận 6": ["Phường Bình Tây", "Phường Bình Tiên", "Phường Bình Phú",
+               "Phường Phú Lâm"]
+    "Quận 7": ["Phường Tân Thuận", "Phường Phú Thuận", "Phường Tân Mỹ",
+               "Phường Tân Hưng"]
+    "Quận 8": ["Phường Chánh Hưng", "Phường Phú Định", "Phường Bình Đông"]
+    "Quận 10": ["Phường Diên Hồng", "Phường Vườn Lài", "Phường Hòa Hưng"]
+    "Quận 11": ["Phường Minh Phụng", "Phường Bình Thới", "Phường Hòa Bình",
+                "Phường Phú Thọ"]
+    "Quận 12": ["Phường Đông Hưng Thuận", "Phường Trung Mỹ Tây", "Phường Tân Thới Hiệp",
+                "Phường Thới An", "Phường An Phú Đông"]
+    "Quận Bình Tân": ["Phường An Lạc", "Phường Bình Tân", "Phường Tân Tạo",
+                      "Phường Bình Trị Đông", "Phường Bình Hưng Hòa"]
+    "Quận Bình Thạnh": ["Phường Gia Định", "Phường Bình Thạnh", "Phường Bình Lợi Trung",
+                        "Phường Thạnh Mỹ Tây", "Phường Bình Quới"]
+    "Quận Gò Vấp": ["Phường Hạnh Thông", "Phường An Nhơn", "Phường Gò Vấp",
+                    "Phường An Hội Đông", "Phường Thông Tây Hội", "Phường An Hội Tây"]
+    "Quận Phú Nhuận": ["Phường Đức Nhuận", "Phường Cầu Kiệu", "Phường Phú Nhuận"]
+    "Quận Tân Bình": ["Phường Tân Sơn Hòa", "Phường Tân Sơn Nhất", "Phường Tân Hòa",
+                      "Phường Bảy Hiền", "Phường Tân Bình", "Phường Tân Sơn"]
+    "Quận Tân Phú": ["Phường Tây Thạnh", "Phường Tân Sơn Nhì", "Phường Phú Thọ Hòa",
+                     "Phường Tân Phú", "Phường Phú Thạnh"]
+    "TP. Thủ Đức": ["Phường Hiệp Bình", "Phường Thủ Đức", "Phường Tam Bình",
+                    "Phường Linh Xuân", "Phường Tăng Nhơn Phú", "Phường Long Bình",
+                    "Phường Long Phước", "Phường Long Trường", "Phường Cát Lái",
+                    "Phường Bình Trưng", "Phường Phước Long", "Phường An Khánh"]
+    "Huyện Củ Chi": ["Xã Củ Chi", "Xã Tân An Hội", "Xã Thái Mỹ", "Xã An Nhơn Tây",
+                     "Xã Nhuận Đức", "Xã Phú Hòa Đông", "Xã Bình Mỹ"]
+    "Huyện Hóc Môn": ["Xã Hóc Môn", "Xã Bà Điểm", "Xã Xuân Thới Sơn", "Xã Đông Thạnh"]
+    "Huyện Bình Chánh": ["Xã Bình Chánh", "Xã Tân Nhựt", "Xã Vĩnh Lộc", "Xã Tân Vĩnh Lộc",
+                         "Xã Bình Lợi", "Xã Bình Hưng", "Xã Hưng Long"]
+    "Huyện Nhà Bè": ["Xã Nhà Bè", "Xã Hiệp Phước"]
+    "Huyện Cần Giờ": ["Xã Cần Giờ", "Xã Bình Khánh", "Xã An Thới Đông", "Xã Thạnh An"]
+  don_vi_moi_binh_duong_cu:
+    ["Phường Thủ Dầu Một", "Phường Phú Lợi", "Phường Bình Dương", "Phường Chánh Hiệp",
+     "Phường Phú An", "Phường Hòa Lợi", "Phường Thới Hòa", "Phường Bến Cát",
+     "Phường Chánh Phú Hòa", "Phường Long Nguyên", "Phường Tây Nam", "Phường Tân Uyên",
+     "Phường Tân Hiệp", "Phường Vĩnh Tân", "Phường Bình Cơ", "Phường Tân Khánh",
+     "Phường Dĩ An", "Phường Đông Hòa", "Phường Tân Đông Hiệp", "Phường Thuận An",
+     "Phường Thuận Giao", "Phường Bình Hòa", "Phường Lái Thiêu", "Phường An Phú",
+     "Xã Trừ Văn Thố", "Xã Bàu Bàng", "Xã Bắc Tân Uyên", "Xã Thường Tân", "Xã Phú Giáo",
+     "Xã Phước Thành", "Xã Phước Hòa", "Xã An Long", "Xã Dầu Tiếng", "Xã Minh Thạnh",
+     "Xã Long Hòa", "Xã Thanh An"]
+  don_vi_moi_ba_ria_vung_tau_cu:
+    ["Phường Vũng Tàu", "Phường Rạch Dừa", "Phường Tam Thắng", "Phường Phước Thắng",
+     "Phường Bà Rịa", "Phường Long Hương", "Phường Tam Long", "Phường Phú Mỹ",
+     "Phường Tân Thành", "Phường Tân Phước", "Phường Tân Hải", "Xã Hồ Tràm",
+     "Xã Xuyên Mộc", "Xã Hòa Hội", "Xã Hòa Hiệp", "Xã Bàu Lâm", "Xã Bình Châu",
+     "Xã Đất Đỏ", "Xã Phước Hải", "Xã Long Hải", "Xã Long Điền", "Xã Ngãi Giao",
+     "Xã Châu Pha", "Xã Nghĩa Thành", "Xã Bình Giã", "Xã Kim Long", "Xã Xuân Sơn",
+     "Xã Châu Đức", "Xã Long Sơn", "Đặc khu Côn Đảo"]
 
 phan_tich:
+  # Thu nhap GSO: nghin dong/nguoi/thang -> chia 1000 thanh trieu dong/nguoi/thang.
   cot_thu_nhap_binh_quan: "Bình quân chung"
   cac_nhom_thu_nhap:
     - "Nhóm 1"
@@ -118,15 +221,29 @@ phan_tich:
     - "Nhóm 3"
     - "Nhóm 4"
     - "Nhóm 5"
+  # 2024: khao sat truoc sap nhap -> dung dia gioi TP.HCM cu. 2025 (So bo) chua xac minh
+  # duoc dia gioi nen khong dung lam mau so PIR.
+  nam_thu_nhap_tham_chieu: 2024
+  khoa_tinh_gso: "TP. Hồ Chí Minh"
   so_thang_mot_nam: 12
   he_so_quy_doi_trieu: 1000.0
   dien_tich_chuan_m2: 60.0
-  cac_muc_dien_tich_minh_hoa:
-    - 25
-    - 36
-    - 50
+  # Kich ban dien tich tham chieu (gia dinh minh hoa, khong phai chuan phap ly).
+  cac_kich_ban_dien_tich_m2:
+    - 40
+    - 60
     - 80
-  so_mau_toi_thieu_quan_huyen: 30
+  loai_hinh_nha_o:
+    - "Căn hộ chung cư"
+    - "Nhà riêng"
+  loai_hinh_bo_tro:
+    - "Đất"
+  ma_loai_hinh:
+    "Căn hộ chung cư": "can_ho"
+    "Nhà riêng": "nha_rieng"
+    "Đất": "dat"
+  loai_hinh_xep_hang_quan_huyen: "Căn hộ chung cư"
+  so_mau_toi_thieu: 30
 
 bieu_do:
   dpi: 150

@@ -8,7 +8,15 @@ from .lop_co_so import LoiCauHinhError
 class CauHinh:
     """Lop doc, kiem tra va cung cap tham so cau hinh tu tep YAML."""
 
-    KHOA_BAT_BUOC = ("du_an", "duong_dan", "lam_sach", "phan_tich", "bieu_do")
+    KHOA_BAT_BUOC = (
+        "du_an",
+        "nguon_du_lieu",
+        "duong_dan",
+        "lam_sach",
+        "pham_vi_dia_ly",
+        "phan_tich",
+        "bieu_do",
+    )
 
     def __init__(
         self,
@@ -51,6 +59,24 @@ class CauHinh:
         nguong = self._du_lieu["lam_sach"].get("nguong_outlier", {})
         if not isinstance(nguong, dict) or not nguong:
             raise LoiCauHinhError("Thieu bang nguong_outlier trong muc lam_sach.")
+
+        pt_cfg = self._du_lieu["phan_tich"]
+        nam_tc = pt_cfg.get("nam_thu_nhap_tham_chieu")
+        if not isinstance(nam_tc, int) or not 1990 <= nam_tc <= 2100:
+            raise LoiCauHinhError(f"nam_thu_nhap_tham_chieu khong hop le: {nam_tc}")
+        for khoa_so in ("so_thang_mot_nam", "he_so_quy_doi_trieu", "dien_tich_chuan_m2"):
+            gia_tri = pt_cfg.get(khoa_so)
+            if not isinstance(gia_tri, (int, float)) or gia_tri <= 0:
+                raise LoiCauHinhError(f"Tham so phan_tich.{khoa_so} phai duong, nhan: {gia_tri}")
+
+        pham_vi = self._du_lieu["pham_vi_dia_ly"]
+        dia_ban_hop_le = set(pham_vi["quan_noi_thanh"]) | set(pham_vi["huyen_ngoai_thanh"])
+        dia_ban_khai_bao = set(pham_vi["don_vi_moi_tphcm_cu"])
+        if not dia_ban_khai_bao <= dia_ban_hop_le:
+            raise LoiCauHinhError(
+                "don_vi_moi_tphcm_cu chua dia ban ngoai danh sach noi/ngoai thanh: "
+                f"{sorted(dia_ban_khai_bao - dia_ban_hop_le)}"
+            )
 
         for loai, thong_so in nguong.items():
             if thong_so["gia_min"] >= thong_so["gia_max"]:
